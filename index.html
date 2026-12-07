@@ -197,10 +197,11 @@
         // Direct fetch ആദ്യം; CORS block ആണെങ്കിൽ proxies ഓരോന്നായി try ചെയ്യും
         async function fetchJsonWithFallback(url) {
             const direct = encodeURI(decodeURI(url)); // സ്പേസ് ഉള്ള പേരുകൾക്ക്
+            const fname = decodeURIComponent(url.split('/').pop());
             const attempts = [
+                'data/' + encodeURIComponent(fname),   // ഞങ്ങളുടെ സ്വന്തം repo-യിലെ copy (GitHub Actions ഡൗൺലോഡ് ചെയ്തത്)
                 direct,
                 `https://api.allorigins.win/raw?url=${encodeURIComponent(direct)}`,
-                `https://corsproxy.io/?url=${encodeURIComponent(direct)}`,
                 `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(direct)}`
             ];
             let lastErr; const log = [];
