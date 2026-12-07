@@ -118,15 +118,17 @@
         let gpsMarker = null;
 
         // 1. Fetch URLs from GitHub 
-        fetch('https://raw.githubusercontent.com/muralipaladan/ward_drawing/main/urls.txt')
-            .then(response => response.text())
+        fetch('urls.txt')
+            .then(r => { if (!r.ok) throw new Error('local urls.txt missing'); return r.text(); })
+            .catch(() => fetch('https://raw.githubusercontent.com/muralipaladan/ward_drawing/main/urls.txt').then(r => r.text()))
             .then(text => {
                 text.split('\n').forEach(url => {
                     const cleanUrl = url.trim();
                     if (!cleanUrl || !cleanUrl.startsWith('http')) return; // എറർ വരാതിരിക്കാൻ വാലിഡ് ലിങ്ക് മാത്രം എടുക്കുന്നു
                     
                     const parts = cleanUrl.split('/');
-                    const filename = decodeURIComponent(parts[parts.length - 1]); // സ്പേസുകൾ ഉണ്ടെങ്കിൽ ശരിയാക്കാൻ
+                    let filename = parts[parts.length - 1];
+                    try { filename = decodeURIComponent(filename); } catch (e) {}
                     const nameParts = filename.split('_');
                     
                     if (nameParts.length >= 2) {
@@ -189,6 +191,36 @@
             }
         });
 
+        let requestId = 0;
+        const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+        // Direct fetch ആദ്യം; CORS block ആണെങ്കിൽ proxies ഓരോന്നായി try ചെയ്യും
+        async function fetchJsonWithFallback(url) {
+            const direct = encodeURI(decodeURI(url)); // സ്പേസ് ഉള്ള പേരുകൾക്ക്
+            const attempts = [
+                direct,
+                `https://api.allorigins.win/raw?url=${encodeURIComponent(direct)}`,
+                `https://corsproxy.io/?url=${encodeURIComponent(direct)}`,
+                `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(direct)}`
+            ];
+            let lastErr;
+            for (const u of attempts) {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 20000);
+                try {
+                    const res = await fetch(u, { signal: ctrl.signal });
+                    if (!res.ok) throw new Error('HTTP ' + res.status + ' from ' + u);
+                    return await res.json();
+                } catch (e) {
+                    console.warn('Fetch failed, trying next:', u, e);
+                    lastErr = e;
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
+            throw lastErr;
+        }
+
         // 3. Initialize Map and Load GeoJSON
         function openMapPage(geojsonUrl) {
             page1.classList.remove('active');
@@ -222,15 +254,11 @@
             if (currentLayer) map.removeLayer(currentLayer);
             if (gpsMarker) map.removeLayer(gpsMarker);
 
-            // index (2).html-il upayogicha veedathe fast aaya corsproxy.io upayogikkunnu
-            const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(geojsonUrl)}`;
+            const myRequest = ++requestId;
 
-            fetch(proxyUrl)
-                .then(response => {
-                    if (!response.ok) throw new Error("Network response was not ok");
-                    return response.json();
-                })
+            fetchJsonWithFallback(geojsonUrl)
                 .then(geoJsonData => {
+                    if (myRequest !== requestId) return; // ഇതിനിടയിൽ Home അമർത്തിയാൽ/വേറെ മാപ്പ് തുറന്നാൽ ഒഴിവാക്കുക
                     // Debug: adyathe feature-nte properties console-il kaanikkan (F12 -> Console tab check cheyyuka)
                     if (geoJsonData.features && geoJsonData.features.length > 0) {
                         console.log("Sample feature properties:", geoJsonData.features[0].properties);
@@ -240,13 +268,17 @@
                     function findProp(properties, matchers) {
                         if (!properties) return null;
                         const keys = Object.keys(properties);
-                        for (const key of keys) {
-                            const lowerKey = key.toLowerCase().replace(/[\s_-]/g, '');
-                            for (const m of matchers) {
-                                if (lowerKey === m || lowerKey.includes(m)) {
-                                    const val = properties[key];
-                                    if (val !== null && val !== undefined && val !== '') return val;
-                                }
+                        const ok = v => v !== null && v !== undefined && v !== '';
+                        const norm = k => k.toLowerCase().replace(/[\s_-]/g, '');
+                        for (const m of matchers) {            // 1) exact
+                            for (const key of keys) {
+                                if (norm(key) === m && ok(properties[key])) return properties[key];
+                            }
+                        }
+                        for (const m of matchers) {            // 2) contains (ചെറിയ പേരുകൾക്ക് വേണ്ട)
+                            if (m.length < 6) continue;
+                            for (const key of keys) {
+                                if (norm(key).includes(m) && ok(properties[key])) return properties[key];
                             }
                         }
                         return null;
@@ -259,15 +291,15 @@
                                 const wardNo = findProp(feature.properties, ['wardno', 'wardnumber', 'wno', 'no']);
                                 const wardName = findProp(feature.properties, ['wardname', 'name']);
 
-                                let popupContent = `<b>${currentPanchayatName}</b><br>`;
-                                if(wardName) popupContent += `Ward: ${wardName}<br>`;
-                                if(wardNo) popupContent += `Ward No: ${wardNo}`;
+                                let popupContent = `<b>${esc(currentPanchayatName)}</b><br>`;
+                                if(wardName) popupContent += `Ward: ${esc(wardName)}<br>`;
+                                if(wardNo) popupContent += `Ward No: ${esc(wardNo)}`;
                                 layer.bindPopup(popupContent);
 
                                 // Ward-inte peru & number sthiramayi polygon-nte nadu-vil kaanikkan
                                 let labelParts = [];
-                                if(wardNo) labelParts.push(`Ward ${wardNo}`);
-                                if(wardName) labelParts.push(wardName);
+                                if(wardNo) labelParts.push(`Ward ${esc(wardNo)}`);
+                                if(wardName) labelParts.push(esc(wardName));
                                 if(labelParts.length > 0) {
                                     layer.bindTooltip(labelParts.join('<br>'), {
                                         permanent: true,
@@ -284,6 +316,7 @@
                     mapLoader.style.display = 'none';
                 })
                 .catch(err => {
+                    if (myRequest !== requestId) return;
                     console.error("Map Fetch Error:", err);
                     alert("മാപ്പ് ലോഡ് ചെയ്യാൻ സാധിച്ചില്ല. ദയവായി അല്പനേരം കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.");
                     goHome();
@@ -348,11 +381,13 @@
 
         // 6. Home Button Logic
         function goHome() {
+            requestId++;
             page2.classList.remove('active');
             page1.classList.add('active');
             mapLoader.style.display = 'none';
-            if (currentLayer) map.removeLayer(currentLayer);
-            if (gpsMarker) map.removeLayer(gpsMarker);
+            if (map && currentLayer) map.removeLayer(currentLayer);
+            if (map && gpsMarker) map.removeLayer(gpsMarker);
+            currentLayer = null; gpsMarker = null;
         }
         
         homeBtn.addEventListener('click', goHome);
