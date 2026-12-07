@@ -1,0 +1,62 @@
+name: Fetch ward JSON files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all ward JSON files listed in urls.txt
+        run: |
+          mkdir -p data
+          python3 - <<'PY'
+          import urllib.request, urllib.parse, os, sys, time
+          from concurrent.futures import ThreadPoolExecutor
+
+          urls = [l.strip() for l in open('urls.txt', encoding='utf8') if l.strip().startswith('http')]
+
+          def get(u):
+              name = urllib.parse.unquote(u.rsplit('/', 1)[-1])
+              path = os.path.join('data', name)
+              if os.path.exists(path) and os.path.getsize(path) > 0:
+                  return None
+              safe = urllib.parse.quote(urllib.parse.unquote(u), safe=':/')
+              for attempt in range(3):
+                  try:
+                      req = urllib.request.Request(safe, headers={'User-Agent': 'Mozilla/5.0'})
+                      with urllib.request.urlopen(req, timeout=60) as r:
+                          body = r.read()
+                      if not body.strip().startswith((b'{', b'[')):
+                          raise ValueError('not JSON')
+                      with open(path, 'wb') as f:
+                          f.write(body)
+                      return None
+                  except Exception as e:
+                      err = str(e)
+                      time.sleep(2 * (attempt + 1))
+              return f'{name}: {err}'
+
+          with ThreadPoolExecutor(8) as ex:
+              fails = [r for r in ex.map(get, urls) if r]
+
+          print(f'total={len(urls)} failed={len(fails)}')
+          for f in fails[:30]:
+              print('FAIL', f)
+          if len(fails) == len(urls):
+              sys.exit('Nothing could be downloaded - source is not reachable')
+          PY
+          du -sh data
+
+      - name: Commit data
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add data
+          git commit -m "Add ward JSON data" || echo "nothing to commit"
+          git push
