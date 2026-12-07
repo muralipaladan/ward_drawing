@@ -203,7 +203,7 @@
                 `https://corsproxy.io/?url=${encodeURIComponent(direct)}`,
                 `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(direct)}`
             ];
-            let lastErr;
+            let lastErr; const log = [];
             for (const u of attempts) {
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), 20000);
@@ -213,12 +213,13 @@
                     return await res.json();
                 } catch (e) {
                     console.warn('Fetch failed, trying next:', u, e);
+                    log.push((u.startsWith('https://api.') || u.includes('corsproxy') ? u.split('/')[2] : 'direct') + ': ' + e.message);
                     lastErr = e;
                 } finally {
                     clearTimeout(timer);
                 }
             }
-            throw lastErr;
+            const err = new Error(log.join('\n')); throw err;
         }
 
         // 3. Initialize Map and Load GeoJSON
@@ -318,7 +319,7 @@
                 .catch(err => {
                     if (myRequest !== requestId) return;
                     console.error("Map Fetch Error:", err);
-                    alert("മാപ്പ് ലോഡ് ചെയ്യാൻ സാധിച്ചില്ല. ദയവായി അല്പനേരം കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.");
+                    alert("മാപ്പ് ലോഡ് ചെയ്യാൻ സാധിച്ചില്ല. ദയവായി അല്പനേരം കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.\n\n[v2 debug]\n" + err.message + "\n" + geojsonUrl);
                     goHome();
                 });
         }
