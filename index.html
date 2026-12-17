@@ -232,12 +232,12 @@
                 </button>
             </div>
 
-            <!-- Fallback Upload / Paste Box -->
+            // Fallback Upload / Paste Box
             <div id="fallbackBox" class="hidden bg-white p-3 rounded-xl border border-slate-200 space-y-2">
                 <div class="text-xs font-semibold text-slate-700">Manual Fallback (CORS / Offline)</div>
-                <textarea id="pasteUrlsInput" rows="2" placeholder="Paste GitHub URLs or urls.txt link..." class="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"></textarea>
+                <textarea id="pasteUrlsInput" rows="2" placeholder="Paste GitHub URLs, urls.txt link, or raw GeoJSON..." class="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"></textarea>
                 <div class="flex gap-2">
-                    <button id="applyPastedUrlsBtn" class="flex-1 bg-[#1a73e8] text-white text-xs font-semibold py-2 rounded-lg active:scale-95">Load Pasted URL(s)</button>
+                    <button id="applyPastedUrlsBtn" class="flex-1 bg-[#1a73e8] text-white text-xs font-semibold py-2 rounded-lg active:scale-95">Load Pasted Data</button>
                     <label class="flex-1 bg-slate-100 text-slate-700 text-xs font-semibold py-2 rounded-lg text-center cursor-pointer active:scale-95 border border-slate-200">
                         Upload File
                         <input id="localFileInput" type="file" accept=".txt,.json,.geojson" class="hidden">
@@ -391,6 +391,30 @@
                 return trimmed;
             }
 
+            // Robust CORS-Bypass Fetcher: Direct -> corsproxy.io -> api.allorigins.win
+            async function fetchWithCorsFallback(url) {
+                const rawUrl = toRawGitHubUrl(url);
+                const strategies = [
+                    { name: 'direct', target: rawUrl },
+                    { name: 'corsproxy.io', target: `https://corsproxy.io/?${encodeURIComponent(rawUrl)}` },
+                    { name: 'allorigins.win', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}` }
+                ];
+
+                let lastError = null;
+                for (const strategy of strategies) {
+                    try {
+                        const res = await fetch(strategy.target, { cache: 'no-cache' });
+                        if (!res.ok) throw new Error(`HTTP ${res.status} via ${strategy.name}`);
+                        const text = await res.text();
+                        return { text, proxyUsed: strategy.name !== 'direct' ? strategy.name : null };
+                    } catch (err) {
+                        console.warn(`Fetch failed (${strategy.name}):`, err);
+                        lastError = err;
+                    }
+                }
+                throw lastError || new Error('All fetch strategies failed (CORS/network error)');
+            }
+
             // Extract clean display name from URL
             function extractDisplayName(url) {
                 try {
@@ -454,19 +478,19 @@
                 }
                 return results;
             }
-
-            // Fetch urls.txt from GitHub
+            // Fetch urls.txt from GitHub using CORS fallback
             async function fetchUrlsList(sourceUrl = DEFAULT_URLS_TXT) {
                 setLoading(true, 'Fetching ward list...');
                 try {
-                    const response = await fetch(toRawGitHubUrl(sourceUrl), { cache: 'no-cache' });
-                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                    const text = await response.text();
+                    const { text, proxyUsed } = await fetchWithCorsFallback(sourceUrl);
                     parsedUrls = parseUrlsText(text);
-                    urlCountStatus.textContent = `${parsedUrls.length} files found`;
+                    const proxyNote = proxyUsed ? ` (via ${proxyUsed})` : '';
+                    urlCountStatus.textContent = `${parsedUrls.length} files found${proxyNote}`;
                     renderFileList(searchInput.value);
                     if (parsedUrls.length === 0) {
                         showToast('urls.txt is empty or has no valid URLs', 'info');
+                    } else if (proxyUsed) {
+                        showToast(`Loaded ${parsedUrls.length} files via proxy (${proxyUsed})`, 'success');
                     } else {
                         showToast(`Loaded ${parsedUrls.length} ward files`, 'success');
                     }
@@ -474,7 +498,7 @@
                     console.error('Failed to fetch urls.txt:', err);
                     urlCountStatus.textContent = 'Failed to fetch (Use Upload/Paste)';
                     fallbackBox.classList.remove('hidden');
-                    showToast('Could not fetch urls.txt. Use Upload/Paste.', 'error');
+                    showToast('CORS/Network error. Use Upload/Paste fallback.', 'error');
                     renderFileList('');
                 } finally {
                     setLoading(false);
@@ -623,8 +647,23 @@
             applyPastedUrlsBtn.addEventListener('click', () => {
                 const text = pasteUrlsInput.value.trim();
                 if (!text) {
-                    showToast('Please paste a URL or list of URLs', 'error');
+                    showToast('Please paste a URL, list of URLs, or raw GeoJSON', 'error');
                     return;
+                }
+                // Check if user pasted raw JSON / GeoJSON directly
+                if (text.startsWith('{') || text.startsWith('[')) {
+                    try {
+                        const json = JSON.parse(text);
+                        const name = `Pasted Layer ${loadedLayers.size + 1}`;
+                        addGeoJsonLayerToMap(json, name, `pasted://${Date.now()}`);
+                        pasteUrlsInput.value = '';
+                        closeDrawer();
+                        showToast(`Loaded ${name}`, 'success');
+                        return;
+                    } catch (err) {
+                        showToast('Invalid raw JSON / GeoJSON text', 'error');
+                        return;
+                    }
                 }
                 // If user pasted a single urls.txt link, fetch it
                 if (/\.txt(\?|#|$)/i.test(text) && !text.includes('\n')) {
@@ -667,11 +706,7 @@
                         }
                     }
                 };
-                reader.readAsText(file);
-                e.target.value = '';
-            });
-
-            // Fetch and Load GeoJSON/JSON from URL
+            // Fetch and Load GeoJSON/JSON from URL using CORS fallback
             async function loadGeoJsonFromUrl(item) {
                 if (loadedLayers.has(item.rawUrl)) {
                     const entry = loadedLayers.get(item.rawUrl);
@@ -689,15 +724,19 @@
 
                 setLoading(true, `Loading ${item.displayName}...`);
                 try {
-                    const res = await fetch(item.rawUrl);
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    const data = await res.json();
+                    const { text, proxyUsed } = await fetchWithCorsFallback(item.rawUrl);
+                    const data = JSON.parse(text);
                     addGeoJsonLayerToMap(data, item.displayName, item.rawUrl);
                     closeDrawer();
-                    showToast(`Loaded successfully: ${item.displayName}`, 'success');
+                    if (proxyUsed) {
+                        showToast(`Loaded ${item.displayName} (via proxy)`, 'success');
+                    } else {
+                        showToast(`Loaded successfully: ${item.displayName}`, 'success');
+                    }
                 } catch (err) {
                     console.error('Error loading GeoJSON:', err);
-                    showToast(`Failed to load ${item.displayName}`, 'error');
+                    fallbackBox.classList.remove('hidden');
+                    showToast(`CORS/Load error: ${item.displayName}`, 'error');
                 } finally {
                     setLoading(false);
                 }
