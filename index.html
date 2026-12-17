@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Ward GIS Map & Live GPS</title>
+    <title>Kerala Ward GIS Map & Live GPS</title>
 
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -11,8 +11,8 @@
     <!-- Inter Font -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-    <!-- Leaflet CSS CDN -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- Leaflet CSS: jsDelivr first, unpkg fallback -->
+    <link id="leafletCss" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';">
 
     <style>
         html, body {
@@ -48,7 +48,7 @@
             border: 3px solid #ffffff;
             border-radius: 50%;
             transform: translate(-50%, -50%);
-            box-shadow: 0 0 10px rgba(26, 115, 232, 0.8);
+            box-shadow: 0 0 10px rgba(26, 115, 232, 0.85);
             z-index: 2;
         }
         .gps-pulse-ring {
@@ -57,7 +57,7 @@
             left: 50%;
             width: 44px;
             height: 44px;
-            background-color: rgba(26, 115, 232, 0.3);
+            background-color: rgba(26, 115, 232, 0.32);
             border-radius: 50%;
             transform: translate(-50%, -50%);
             animation: gpsPulse 2s ease-out infinite;
@@ -76,7 +76,7 @@
         /* Clean Leaflet Popup Styling */
         .leaflet-popup-content-wrapper {
             border-radius: 14px;
-            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.18);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.18);
         }
         .leaflet-popup-content {
             margin: 12px 14px;
@@ -91,29 +91,55 @@
     <!-- Full-Viewport Leaflet Map -->
     <div id="map"></div>
 
-    <!-- Top Floating Controls -->
-    <div class="fixed top-3 left-3 right-3 z-[1000] flex items-center justify-between gap-2 pointer-events-none">
-        <!-- Layers Drawer Button -->
-        <button id="openDrawerBtn" class="pointer-events-auto flex items-center gap-2 bg-white/95 backdrop-blur-md text-slate-900 px-4 py-3 rounded-2xl shadow-lg border border-slate-200 active:scale-95 transition-all">
-            <svg class="w-5 h-5 text-[#1a73e8]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-            </svg>
-            <span class="text-sm font-bold">Layers</span>
-            <span id="layerCountBadge" class="hidden bg-blue-100 text-[#1a73e8] text-xs font-bold px-2 py-0.5 rounded-full">0</span>
-        </button>
+    <!-- Dismissible Runtime / Tile / JSON Error Banner -->
+    <div id="errorBanner" class="hidden fixed top-16 left-3 right-3 z-[1250] pointer-events-none flex justify-center">
+        <div class="pointer-events-auto bg-rose-600/95 backdrop-blur-md text-white px-4 py-2.5 rounded-2xl shadow-xl border border-rose-400/50 flex items-start justify-between gap-3 w-full max-w-lg">
+            <div class="flex items-start gap-2.5 min-w-0">
+                <svg class="w-5 h-5 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M4.93 19h14.14c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.2 16c-.77 1.33.19 3 1.73 3z"/>
+                </svg>
+                <div id="errorBannerText" class="text-xs font-medium leading-snug break-words"></div>
+            </div>
+            <button id="dismissErrorBannerBtn" type="button" aria-label="Dismiss error" class="shrink-0 text-white/90 hover:text-white font-bold text-base leading-none px-1.5 py-0.5 min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg active:bg-white/20">
+                &times;
+            </button>
+        </div>
+    </div>
 
-        <!-- One-Tap Google Road / Hybrid Toggle -->
-        <button id="baseMapToggleBtn" class="pointer-events-auto flex items-center gap-1.5 bg-white/95 backdrop-blur-md text-slate-900 px-4 py-3 rounded-2xl shadow-lg border border-slate-200 active:scale-95 transition-all">
-            <svg class="w-5 h-5 text-[#1a73e8]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <!-- Top Floating Base Map Controls -->
+    <div class="fixed top-3 left-3 right-3 z-[1000] flex items-center justify-between gap-2 pointer-events-none">
+        <!-- Base Map Switcher: Google Road / Google Hybrid -->
+        <button id="baseMapToggleBtn" type="button" class="pointer-events-auto flex items-center gap-2 bg-white/95 backdrop-blur-md text-slate-900 px-4 py-3 min-h-[44px] rounded-2xl shadow-lg border border-slate-200 active:scale-95 transition-all">
+            <svg class="w-5 h-5 text-[#1a73e8] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
             </svg>
-            <span id="baseMapLabel" class="text-xs font-bold">Hybrid</span>
+            <span id="baseMapLabel" class="text-xs sm:text-sm font-bold">Google Road</span>
+            <span class="text-[11px] font-semibold text-[#1a73e8] bg-blue-50 px-2 py-0.5 rounded-lg">Switch Hybrid</span>
+        </button>
+
+        <!-- One-Tap Fallback Tiles Toggle (OSM / Esri World Imagery) -->
+        <button id="fallbackTileToggleBtn" type="button" title="Switch to OpenStreetMap / Esri fallback tiles" class="pointer-events-auto flex items-center gap-1.5 bg-white/95 backdrop-blur-md text-slate-800 px-3.5 py-3 min-h-[44px] rounded-2xl shadow-lg border border-slate-200 active:scale-95 transition-all">
+            <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+            <span id="fallbackTileLabel" class="text-xs font-bold">Fallback Tiles</span>
         </button>
     </div>
 
-    <!-- Floating Live GPS Button -->
+    <!-- Bottom-Left Panchayats & Layers Button -->
+    <div class="fixed left-3 bottom-4 z-[1000] pointer-events-none">
+        <button id="openDrawerBtn" type="button" class="pointer-events-auto flex items-center gap-2 bg-white/95 backdrop-blur-md text-slate-900 px-4 py-3 min-h-[46px] rounded-2xl shadow-xl border border-slate-200 active:scale-95 transition-all">
+            <svg class="w-5 h-5 text-[#1a73e8] shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+            </svg>
+            <span class="text-sm font-bold">Panchayats &amp; Layers</span>
+            <span id="layerCountBadge" class="hidden bg-blue-100 text-[#1a73e8] text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+        </button>
+    </div>
+
+    <!-- Floating Live GPS Button on Right -->
     <div class="fixed right-3 bottom-24 z-[1000] flex flex-col gap-2.5">
-        <button id="gpsBtn" title="Start / Recenter Live GPS" class="bg-[#1a73e8] text-white p-3.5 rounded-2xl shadow-xl border border-blue-500 active:scale-95 transition-all">
+        <button id="gpsBtn" type="button" title="Start / Center Live GPS Blue Dot" aria-label="Start or center Live GPS" class="bg-[#1a73e8] text-white p-3.5 min-w-[52px] min-h-[52px] flex items-center justify-center rounded-2xl shadow-xl border border-blue-500 active:scale-95 transition-all">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="3"/>
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
@@ -121,29 +147,34 @@
         </button>
     </div>
 
-    <!-- Bottom Compact Live GPS Info Bar -->
-    <div id="gpsInfoBar" class="hidden fixed bottom-4 left-3 right-3 z-[1000] pointer-events-none flex justify-center">
-        <div class="pointer-events-auto bg-slate-900/92 backdrop-blur-md text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center justify-between gap-3 w-full max-w-md border border-slate-700/60">
+    <!-- Compact Bottom Coordinates / GPS Status Bar -->
+    <div id="gpsInfoBar" class="hidden fixed bottom-20 left-3 right-3 z-[1000] pointer-events-none flex justify-center">
+        <div class="pointer-events-auto bg-slate-900/95 backdrop-blur-md text-white px-3.5 py-2.5 rounded-2xl shadow-xl flex items-center justify-between gap-2 w-full max-w-md border border-slate-700/70">
             <div class="flex items-center gap-2.5 min-w-0">
                 <span class="relative flex h-2.5 w-2.5 shrink-0">
                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                     <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#1a73e8]"></span>
                 </span>
                 <div class="text-xs leading-tight truncate">
-                    <div id="gpsCoordsText" class="font-mono font-semibold">Acquiring GPS...</div>
-                    <div id="gpsAccText" class="text-[11px] text-slate-300">High accuracy enabled</div>
+                    <div id="gpsCoordsText" class="font-mono font-semibold truncate">Acquiring GPS...</div>
+                    <div id="gpsAccText" class="text-[11px] text-slate-300 truncate">High accuracy GPS</div>
                 </div>
             </div>
-            <button id="stopGpsBtn" class="shrink-0 bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-1.5 rounded-xl active:scale-95 transition">
-                Stop
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="copyGpsBtn" type="button" class="bg-blue-500/25 hover:bg-blue-500/40 text-blue-200 text-xs font-bold px-2.5 py-2 min-h-[36px] rounded-xl active:scale-95 transition">
+                    Copy GPS
+                </button>
+                <button id="stopGpsBtn" type="button" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-2.5 py-2 min-h-[36px] rounded-xl active:scale-95 transition">
+                    Stop
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- Slide-Up Layers Drawer / Bottom Sheet -->
+    <!-- Slide-Up Panchayats & Layers Drawer -->
     <div id="drawerBackdrop" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-[1100]"></div>
     <div id="drawerPanel" class="fixed inset-x-0 bottom-0 z-[1101] bg-white rounded-t-3xl shadow-2xl transform translate-y-full transition-transform duration-300 ease-out flex flex-col max-h-[88dvh]">
-        <!-- Handle -->
+        <!-- Drag Handle -->
         <div class="flex justify-center pt-2.5 pb-1">
             <div class="w-12 h-1.5 bg-slate-300 rounded-full"></div>
         </div>
@@ -151,75 +182,78 @@
         <!-- Drawer Header -->
         <div class="px-4 pb-3 pt-1 flex items-center justify-between border-b border-slate-100">
             <div>
-                <h2 class="text-base font-bold text-slate-900">Kerala Ward GIS Map</h2>
-                <p id="drawerStatusText" class="text-xs text-slate-500">Search panchayat, download JSON & upload to map</p>
+                <h2 class="text-base font-bold text-slate-900">Ward &amp; Panchayat GIS</h2>
+                <p id="drawerStatusText" class="text-xs text-slate-500">Search panchayat &rarr; Download JSON &rarr; Upload Layer</p>
             </div>
-            <button id="closeDrawerBtn" class="p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95">
+            <button id="closeDrawerBtn" type="button" aria-label="Close drawer" class="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
             </button>
         </div>
 
-        <!-- Prominent Upload Downloaded JSON / GeoJSON Button -->
-        <div class="px-4 pt-3 pb-2 bg-blue-50/70 border-b border-blue-100">
-            <label class="w-full bg-[#1a73e8] hover:bg-blue-700 text-white text-sm font-semibold py-3 px-4 rounded-2xl shadow-md cursor-pointer active:scale-[0.98] transition flex items-center justify-center gap-2">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <!-- Prominent Upload JSON / GeoJSON Layer Button -->
+        <div class="px-4 pt-3 pb-2.5 bg-blue-50/75 border-b border-blue-100">
+            <label class="w-full bg-[#1a73e8] hover:bg-blue-700 text-white text-sm font-semibold py-3 px-4 min-h-[48px] rounded-2xl shadow-md cursor-pointer active:scale-[0.98] transition flex items-center justify-center gap-2">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
                 </svg>
-                Upload Downloaded JSON / GeoJSON
-                <input id="localFileInput" type="file" accept=".json,.geojson" multiple class="hidden">
+                <span>Upload JSON / GeoJSON Layer</span>
+                <input id="localFileInput" type="file" accept=".json,.geojson,application/json" multiple class="hidden">
             </label>
-            <div id="downloadGuideBanner" class="hidden mt-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                <span id="downloadGuideText">File downloaded! Now tap 'Upload JSON' above to load it on the map.</span>
-                <button id="dismissGuideBtn" class="text-emerald-600 font-bold px-1">&times;</button>
+            <div id="downloadGuideBanner" class="hidden mt-2 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <span id="downloadGuideText">Downloaded &rarr; Tap 'Upload JSON / GeoJSON Layer' above to load on map.</span>
+                <button id="dismissGuideBtn" type="button" class="text-emerald-700 font-bold px-2 py-1 min-w-[32px] min-h-[32px]">&times;</button>
             </div>
         </div>
 
         <!-- Drawer Tabs -->
         <div class="flex border-b border-slate-200 bg-white px-4 pt-2 gap-2">
-            <button id="tabSearchBtn" class="flex-1 pb-2.5 text-sm font-bold text-[#1a73e8] border-b-2 border-[#1a73e8] transition">
+            <button id="tabSearchBtn" type="button" class="flex-1 pb-2.5 pt-1 min-h-[44px] text-sm font-bold text-[#1a73e8] border-b-2 border-[#1a73e8] transition">
                 Panchayat Search
             </button>
-            <button id="tabLayersBtn" class="flex-1 pb-2.5 text-sm font-semibold text-slate-500 border-b-2 border-transparent hover:text-slate-800 transition flex items-center justify-center gap-1.5">
-                Active Layers
-                <span id="tabLayerCount" class="hidden bg-blue-100 text-[#1a73e8] text-[11px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+            <button id="tabLayersBtn" type="button" class="flex-1 pb-2.5 pt-1 min-h-[44px] text-sm font-semibold text-slate-500 border-b-2 border-transparent hover:text-slate-800 transition flex items-center justify-center gap-1.5">
+                <span>Active Layers</span>
+                <span id="tabLayerCount" class="hidden bg-blue-100 text-[#1a73e8] text-[11px] font-bold px-2 py-0.5 rounded-full">0</span>
             </button>
         </div>
 
         <!-- Tab 1: Panchayat Search -->
         <div id="tabSearchPanel" class="flex-1 flex flex-col min-h-0">
-            <div class="p-3.5 border-b border-slate-100 space-y-2">
+            <div class="p-3.5 border-b border-slate-100 space-y-2.5">
                 <div class="relative">
                     <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/>
                     </svg>
-                    <input id="panchayatSearchInput" type="text" placeholder="Search panchayat name..." class="w-full pl-10 pr-8 py-2.5 bg-slate-100 border border-transparent focus:border-[#1a73e8] focus:bg-white rounded-xl text-sm focus:outline-none transition select-text">
-                    <button id="clearPanchayatSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 p-1">
+                    <input id="panchayatSearchInput" type="text" placeholder="Search panchayat name..." class="w-full pl-10 pr-10 py-2.5 min-h-[44px] bg-slate-100 border border-transparent focus:border-[#1a73e8] focus:bg-white rounded-xl text-sm focus:outline-none transition select-text">
+                    <button id="clearPanchayatSearchBtn" type="button" aria-label="Clear search" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 p-2 min-w-[36px] min-h-[36px] flex items-center justify-center">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                         </svg>
                     </button>
                 </div>
-                <div class="flex items-center justify-between text-[11px] text-slate-500 px-1">
-                    <span id="panchayatCountText">Loading urls.txt...</span>
-                    <div class="flex items-center gap-3">
-                        <button id="togglePasteUrlsBtn" class="text-[#1a73e8] font-semibold hover:underline">Paste urls.txt</button>
-                        <label class="text-[#1a73e8] font-semibold hover:underline cursor-pointer">
+
+                <div class="flex items-center justify-between gap-2 text-xs text-slate-500 px-1">
+                    <span id="panchayatCountText" class="truncate">Loading urls.txt...</span>
+                    <div class="flex items-center gap-3 shrink-0">
+                        <button id="togglePasteUrlsBtn" type="button" class="text-[#1a73e8] font-semibold py-1 hover:underline">Paste urls.txt</button>
+                        <label class="text-[#1a73e8] font-semibold py-1 hover:underline cursor-pointer">
                             Upload urls.txt
-                            <input id="uploadUrlsTxtInput" type="file" accept=".txt" class="hidden">
+                            <input id="uploadUrlsTxtInput" type="file" accept=".txt,text/plain" class="hidden">
                         </label>
                     </div>
                 </div>
-                <!-- Subtle Paste Fallback Box -->
+
+                <!-- Paste urls.txt Box -->
                 <div id="pasteUrlsBox" class="hidden pt-1 space-y-2">
-                    <textarea id="pasteUrlsTextarea" rows="3" placeholder="Paste urls.txt content here (one URL or Name | URL per line)..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#1a73e8] select-text"></textarea>
+                    <textarea id="pasteUrlsTextarea" rows="3" placeholder="Paste urls.txt content here (Name | URL, Name: URL, Name, URL, or raw URL per line)..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#1a73e8] select-text"></textarea>
                     <div class="flex justify-end gap-2">
-                        <button id="cancelPasteUrlsBtn" class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg">Cancel</button>
-                        <button id="applyPasteUrlsBtn" class="px-3 py-1.5 text-xs font-semibold text-white bg-[#1a73e8] rounded-lg">Load List</button>
+                        <button id="cancelPasteUrlsBtn" type="button" class="px-3.5 py-2 min-h-[40px] text-xs font-semibold text-slate-600 bg-slate-100 rounded-xl">Cancel</button>
+                        <button id="applyPasteUrlsBtn" type="button" class="px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#1a73e8] rounded-xl">Load List</button>
                     </div>
                 </div>
             </div>
+
             <div id="panchayatList" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-2"></div>
         </div>
 
@@ -230,7 +264,7 @@
     </div>
 
     <!-- Loading Overlay -->
-    <div id="loadingOverlay" class="hidden fixed inset-0 z-[1200] bg-slate-900/25 backdrop-blur-[1px] flex items-center justify-center">
+    <div id="loadingOverlay" class="hidden fixed inset-0 z-[1200] bg-slate-900/25 backdrop-blur-[1px] flex items-center justify-center pointer-events-none">
         <div class="bg-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-3">
             <div class="w-5 h-5 border-2 border-[#1a73e8] border-t-transparent rounded-full animate-spin"></div>
             <span id="loadingText" class="text-sm font-semibold text-slate-800">Loading...</span>
@@ -240,774 +274,971 @@
     <!-- Toast Notification Container -->
     <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-[1300] flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-sm"></div>
 
-    <!-- Leaflet JS CDN -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-
+    <!-- Leaflet JS: jsDelivr first, automatic fallback to unpkg -->
     <script>
-        (function() {
-            const URLS_TXT_RAW = 'https://raw.githubusercontent.com/muralipaladan/ward_drawing/main/urls.txt';
-            const URLS_TXT_CDN = 'https://cdn.jsdelivr.net/gh/muralipaladan/ward_drawing@main/urls.txt';
-            const LAYER_COLORS = ['#1a73e8', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4f46e5'];
-
-            // State
-            let panchayatEntries = []; // { name, url, rawUrl }
-            let loadedLayers = []; // { id, name, color, leafletLayer, visible, featureCount }
-            let isHybridMode = false;
-            let gpsWatchId = null;
-            let gpsMarker = null;
-            let gpsAccuracyCircle = null;
-            let followGps = true;
-
-            // 1. Initialize Leaflet Map centered on Naduvath / Malappuram, Kerala
-            const map = L.map('map', {
-                zoomControl: false,
-                attributionControl: false
-            }).setView([11.20, 76.22], 13);
-
-            const googleRoad = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { maxZoom: 22 });
-            const googleHybrid = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 22 });
-            googleRoad.addTo(map);
-            L.control.zoom({ position: 'bottomleft' }).addTo(map);
-
-            // DOM Elements
-            const openDrawerBtn = document.getElementById('openDrawerBtn');
-            const closeDrawerBtn = document.getElementById('closeDrawerBtn');
-            const drawerBackdrop = document.getElementById('drawerBackdrop');
-            const drawerPanel = document.getElementById('drawerPanel');
-            const drawerStatusText = document.getElementById('drawerStatusText');
-            const layerCountBadge = document.getElementById('layerCountBadge');
-            const baseMapToggleBtn = document.getElementById('baseMapToggleBtn');
-            const baseMapLabel = document.getElementById('baseMapLabel');
-            const gpsBtn = document.getElementById('gpsBtn');
-            const gpsInfoBar = document.getElementById('gpsInfoBar');
-            const gpsCoordsText = document.getElementById('gpsCoordsText');
-            const gpsAccText = document.getElementById('gpsAccText');
-            const stopGpsBtn = document.getElementById('stopGpsBtn');
-            const localFileInput = document.getElementById('localFileInput');
-            const downloadGuideBanner = document.getElementById('downloadGuideBanner');
-            const downloadGuideText = document.getElementById('downloadGuideText');
-            const dismissGuideBtn = document.getElementById('dismissGuideBtn');
-            const tabSearchBtn = document.getElementById('tabSearchBtn');
-            const tabLayersBtn = document.getElementById('tabLayersBtn');
-            const tabLayerCount = document.getElementById('tabLayerCount');
-            const tabSearchPanel = document.getElementById('tabSearchPanel');
-            const tabLayersPanel = document.getElementById('tabLayersPanel');
-            const panchayatSearchInput = document.getElementById('panchayatSearchInput');
-            const clearPanchayatSearchBtn = document.getElementById('clearPanchayatSearchBtn');
-            const panchayatCountText = document.getElementById('panchayatCountText');
-            const panchayatList = document.getElementById('panchayatList');
-            const togglePasteUrlsBtn = document.getElementById('togglePasteUrlsBtn');
-            const pasteUrlsBox = document.getElementById('pasteUrlsBox');
-            const pasteUrlsTextarea = document.getElementById('pasteUrlsTextarea');
-            const cancelPasteUrlsBtn = document.getElementById('cancelPasteUrlsBtn');
-            const applyPasteUrlsBtn = document.getElementById('applyPasteUrlsBtn');
-            const uploadUrlsTxtInput = document.getElementById('uploadUrlsTxtInput');
-            const activeLayersList = document.getElementById('activeLayersList');
-            const loadingOverlay = document.getElementById('loadingOverlay');
-            const loadingText = document.getElementById('loadingText');
-
-            // Utilities
-            function showToast(message, type = 'info') {
-                const container = document.getElementById('toastContainer');
-                const toast = document.createElement('div');
-                const styles = {
-                    info: 'bg-slate-900 text-white',
-                    success: 'bg-emerald-600 text-white',
-                    error: 'bg-rose-600 text-white'
-                };
-                toast.className = `${styles[type] || styles.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold text-center transition-all duration-300 opacity-0 translate-y-2`;
-                toast.textContent = message;
-                container.appendChild(toast);
-                requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
-                setTimeout(() => {
-                    toast.classList.add('opacity-0', '-translate-y-2');
-                    setTimeout(() => toast.remove(), 300);
-                }, 3200);
-            }
-
-            function setLoading(show, text = 'Loading...') {
-                loadingText.textContent = text;
-                loadingOverlay.classList.toggle('hidden', !show);
-            }
-
-            function escapeHtml(str) {
-                return String(str).replace(/[&<>"']/g, s => ({
-                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-                }[s]));
-            }
-
-            function getNextColor() {
-                return LAYER_COLORS[loadedLayers.length % LAYER_COLORS.length];
-            }
-
-            function extractNameFromUrl(url) {
-            function extractNameFromUrl(url) {
-                try {
-                    const clean = url.split('?')[0].split('#')[0];
-                    const file = clean.substring(clean.lastIndexOf('/') + 1);
-                    return decodeURIComponent(file).replace(/\.(geo)?json$/i, '').replace(/[_-]+/g, ' ').trim() || 'Ward Layer';
-                } catch {
-                    return 'Ward Layer';
+        (function loadLeafletScript() {
+            function showFatalError(msg) {
+                const banner = document.getElementById('errorBanner');
+                const textEl = document.getElementById('errorBannerText');
+                if (banner && textEl) {
+                    textEl.textContent = msg;
+                    banner.classList.remove('hidden');
                 }
             }
 
-            function toRawGitHubUrl(url) {
-                const trimmed = url.trim();
-                const blobRegex = /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i;
-                const match = trimmed.match(blobRegex);
-                if (match) {
-                    const [, user, repo, branch, path] = match;
-                    return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`;
-                }
-                return trimmed;
-            }
-
-            // Tab Switching
-            function switchTab(tab) {
-                const isSearch = tab === 'search';
-                tabSearchPanel.classList.toggle('hidden', !isSearch);
-                tabLayersPanel.classList.toggle('hidden', isSearch);
-
-                tabSearchBtn.classList.toggle('text-[#1a73e8]', isSearch);
-                tabSearchBtn.classList.toggle('border-[#1a73e8]', isSearch);
-                tabSearchBtn.classList.toggle('font-bold', isSearch);
-                tabSearchBtn.classList.toggle('text-slate-500', !isSearch);
-                tabSearchBtn.classList.toggle('border-transparent', !isSearch);
-                tabSearchBtn.classList.toggle('font-semibold', !isSearch);
-
-                tabLayersBtn.classList.toggle('text-[#1a73e8]', !isSearch);
-                tabLayersBtn.classList.toggle('border-[#1a73e8]', !isSearch);
-                tabLayersBtn.classList.toggle('font-bold', !isSearch);
-                tabLayersBtn.classList.toggle('text-slate-500', isSearch);
-                tabLayersBtn.classList.toggle('border-transparent', isSearch);
-                tabLayersBtn.classList.toggle('font-semibold', isSearch);
-            }
-            tabSearchBtn.addEventListener('click', () => switchTab('search'));
-            tabLayersBtn.addEventListener('click', () => switchTab('layers'));
-
-            // Parse urls.txt lines
-            function parseUrlsTxt(text) {
-                const lines = text.split(/\r?\n/);
-                const results = [];
-                const seen = new Set();
-
-                for (const rawLine of lines) {
-                    const line = rawLine.trim();
-                    if (!line || line.startsWith('#')) continue;
-
-                    let name = '';
-                    let url = '';
-
-                    if (line.includes('|')) {
-                        const parts = line.split('|');
-                        name = parts[0].trim();
-                        url = parts.slice(1).join('|').trim();
-                    } else if (line.includes(':') && /https?:\/\//i.test(line)) {
-                        const idx = line.search(/https?:\/\//i);
-                        name = line.slice(0, idx).replace(/[:,-]+$/, '').trim();
-                        url = line.slice(idx).trim();
-                    } else {
-                        const urlMatch = line.match(/https?:\/\/\S+/i);
-                        if (urlMatch) {
-                            url = urlMatch[0].trim();
-                            name = line.replace(url, '').replace(/[:|,-]+/g, ' ').trim();
-                        }
-                    }
-
-                    if (!url || !/^https?:\/\//i.test(url)) continue;
-                    const rawUrl = toRawGitHubUrl(url);
-                    if (seen.has(rawUrl)) continue;
-                    seen.add(rawUrl);
-
-                    if (!name) name = extractNameFromUrl(rawUrl);
-                    results.push({ name, url, rawUrl });
-                }
-
-                return results;
-            }
-
-            // Fetch urls.txt with jsDelivr / allorigins fallback
-            async function fetchUrlsTxt() {
-                panchayatCountText.textContent = 'Loading urls.txt...';
-                const strategies = [
-                    { name: 'GitHub Raw', url: URLS_TXT_RAW },
-                    { name: 'jsDelivr CDN', url: URLS_TXT_CDN },
-                    { name: 'AllOrigins', url: `https://api.allorigins.win/raw?url=${encodeURIComponent(URLS_TXT_RAW)}` }
-                ];
-
-                for (const s of strategies) {
-                    try {
-                        const res = await fetch(s.url, { cache: 'no-cache' });
-                        if (!res.ok) continue;
-                        const text = await res.text();
-                        const parsed = parseUrlsTxt(text);
-                        if (parsed.length > 0) {
-                            panchayatEntries = parsed;
-                            panchayatCountText.textContent = `${parsed.length} panchayats loaded (${s.name})`;
-                            renderPanchayatList();
-                            return;
-                        }
-                    } catch {
-                        // Try next fallback
-                    }
-                }
-
-                panchayatCountText.textContent = 'Auto-fetch blocked. Use Paste/Upload urls.txt';
-                renderPanchayatList();
-            }
-
-            // CORS-Proof Download JSON Handler
-            async function downloadPanchayatJson(entry) {
-                const rawUrl = entry.rawUrl;
-                const safeFileName = (entry.name.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '') || 'ward_layer') + '.json';
-
-                try {
-                    setLoading(true, `Downloading ${entry.name}...`);
-                    const res = await fetch(rawUrl, { cache: 'no-cache' });
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    const blob = await res.blob();
-                    const blobUrl = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = blobUrl;
-                    a.download = safeFileName;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-                } catch {
-                    // CORS / cross-origin fallback: native browser download/open
-                    const a = document.createElement('a');
-                    a.href = rawUrl;
-                    a.target = '_blank';
-                    a.rel = 'noopener noreferrer';
-                    a.download = safeFileName;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                } finally {
-                    setLoading(false);
-                    downloadGuideText.textContent = `"${entry.name}" download triggered! Now tap 'Upload Downloaded JSON / GeoJSON' above to load it on the map.`;
-                    downloadGuideBanner.classList.remove('hidden');
-                    showToast(`Downloading ${entry.name}...`, 'success');
-                }
-            }
-
-            // Render Panchayat Search List
-            function renderPanchayatList() {
-                const q = panchayatSearchInput.value.trim().toLowerCase();
-                const filtered = panchayatEntries.filter(entry =>
-                    entry.name.toLowerCase().includes(q) || entry.rawUrl.toLowerCase().includes(q)
-                );
-
-                panchayatList.innerHTML = '';
-
-                if (filtered.length === 0) {
-                    panchayatList.innerHTML = `
-                        <div class="text-center py-8 px-4 text-slate-400">
-                            <div class="text-sm font-semibold text-slate-600">${panchayatEntries.length === 0 ? 'No panchayat list loaded' : 'No matching panchayats'}</div>
-                            <div class="text-xs mt-1">${panchayatEntries.length === 0 ? 'Use "Paste urls.txt" or "Upload urls.txt" above.' : 'Try a different search keyword.'}</div>
-                        </div>`;
+            function scheduleAppInit() {
+                if (typeof window.L === 'undefined') {
+                    showFatalError('Leaflet map library failed to load from jsDelivr and unpkg.');
                     return;
                 }
-
-                filtered.forEach(entry => {
-                    const row = document.createElement('div');
-                    row.className = 'p-3 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-2.5 shadow-sm';
-                    row.innerHTML = `
-                        <div class="min-w-0 flex-1">
-                            <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(entry.name)}</div>
-                            <div class="text-[11px] text-slate-400 truncate">${escapeHtml(entry.rawUrl)}</div>
-                        </div>
-                        <button class="download-btn shrink-0 bg-blue-50 hover:bg-blue-100 text-[#1a73e8] border border-blue-200 text-xs font-bold px-3 py-2 rounded-xl active:scale-95 transition flex items-center gap-1.5">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                            </svg>
-                            Download JSON
-                        </button>
-                    `;
-                    row.querySelector('.download-btn').addEventListener('click', () => downloadPanchayatJson(entry));
-                    panchayatList.appendChild(row);
-                });
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', () => runMapApplication(), { once: true });
+                } else {
+                    runMapApplication();
+                }
             }
 
-            // Smart GeoJSON / JSON Normalizer
-            function normalizeToGeoJson(data) {
-                if (!data) return null;
-                if (data.type === 'FeatureCollection' && Array.isArray(data.features)) return data;
-                if (data.type === 'Feature' && data.geometry) {
-                    return { type: 'FeatureCollection', features: [data] };
+            if (typeof window.L !== 'undefined') {
+                scheduleAppInit();
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+            script.async = true;
+            script.onload = scheduleAppInit;
+            script.onerror = function() {
+                const fallbackScript = document.createElement('script');
+                fallbackScript.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+                fallbackScript.async = true;
+                fallbackScript.onload = scheduleAppInit;
+                fallbackScript.onerror = function() {
+                    showFatalError('Unable to load Leaflet script. Please check your network connection.');
+                };
+                document.head.appendChild(fallbackScript);
+            };
+            document.head.appendChild(script);
+        })();
+
+        function runMapApplication() {
+            try {
+                const URLS_TXT_RAW = 'https://raw.githubusercontent.com/muralipaladan/ward_drawing/main/urls.txt';
+                const URLS_TXT_CDN = 'https://cdn.jsdelivr.net/gh/muralipaladan/ward_drawing@main/urls.txt';
+                const LAYER_COLORS = ['#1a73e8', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4f46e5'];
+
+                // DOM Elements
+                const errorBanner = document.getElementById('errorBanner');
+                const errorBannerText = document.getElementById('errorBannerText');
+                const dismissErrorBannerBtn = document.getElementById('dismissErrorBannerBtn');
+                const openDrawerBtn = document.getElementById('openDrawerBtn');
+                const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+                const drawerBackdrop = document.getElementById('drawerBackdrop');
+                const drawerPanel = document.getElementById('drawerPanel');
+                const drawerStatusText = document.getElementById('drawerStatusText');
+                const layerCountBadge = document.getElementById('layerCountBadge');
+                const baseMapToggleBtn = document.getElementById('baseMapToggleBtn');
+                const baseMapLabel = document.getElementById('baseMapLabel');
+                const fallbackTileToggleBtn = document.getElementById('fallbackTileToggleBtn');
+                const fallbackTileLabel = document.getElementById('fallbackTileLabel');
+                const gpsBtn = document.getElementById('gpsBtn');
+                const gpsInfoBar = document.getElementById('gpsInfoBar');
+                const gpsCoordsText = document.getElementById('gpsCoordsText');
+                const gpsAccText = document.getElementById('gpsAccText');
+                const copyGpsBtn = document.getElementById('copyGpsBtn');
+                const stopGpsBtn = document.getElementById('stopGpsBtn');
+                const localFileInput = document.getElementById('localFileInput');
+                const downloadGuideBanner = document.getElementById('downloadGuideBanner');
+                const downloadGuideText = document.getElementById('downloadGuideText');
+                const dismissGuideBtn = document.getElementById('dismissGuideBtn');
+                const tabSearchBtn = document.getElementById('tabSearchBtn');
+                const tabLayersBtn = document.getElementById('tabLayersBtn');
+                const tabLayerCount = document.getElementById('tabLayerCount');
+                const tabSearchPanel = document.getElementById('tabSearchPanel');
+                const tabLayersPanel = document.getElementById('tabLayersPanel');
+                const panchayatSearchInput = document.getElementById('panchayatSearchInput');
+                const clearPanchayatSearchBtn = document.getElementById('clearPanchayatSearchBtn');
+                const panchayatCountText = document.getElementById('panchayatCountText');
+                const panchayatList = document.getElementById('panchayatList');
+                const togglePasteUrlsBtn = document.getElementById('togglePasteUrlsBtn');
+                const pasteUrlsBox = document.getElementById('pasteUrlsBox');
+                const pasteUrlsTextarea = document.getElementById('pasteUrlsTextarea');
+                const cancelPasteUrlsBtn = document.getElementById('cancelPasteUrlsBtn');
+                const applyPasteUrlsBtn = document.getElementById('applyPasteUrlsBtn');
+                const uploadUrlsTxtInput = document.getElementById('uploadUrlsTxtInput');
+                const activeLayersList = document.getElementById('activeLayersList');
+                const loadingOverlay = document.getElementById('loadingOverlay');
+                const loadingText = document.getElementById('loadingText');
+
+                // State
+                let panchayatEntries = [];
+                let loadedLayers = [];
+                let googleMode = 'road'; // 'road' | 'hybrid'
+                let useFallbackTiles = false;
+                let fallbackMode = 'osm'; // 'osm' | 'esri'
+                let googleTileErrorCount = 0;
+                let googleTileAlertShown = false;
+
+                let gpsWatchId = null;
+                let gpsMarker = null;
+                let gpsAccuracyCircle = null;
+                let followGps = true;
+                let latestCoords = null;
+
+                // Error Banner & Toast Helpers
+                function showErrorBanner(message) {
+                    errorBannerText.textContent = message;
+                    errorBanner.classList.remove('hidden');
                 }
-                const geomTypes = ['Polygon', 'MultiPolygon', 'Point', 'MultiPoint', 'LineString', 'MultiLineString', 'GeometryCollection'];
-                if (geomTypes.includes(data.type) && (data.coordinates || data.geometries)) {
-                    return {
-                        type: 'FeatureCollection',
-                        features: [{ type: 'Feature', properties: {}, geometry: data }]
+
+                function hideErrorBanner() {
+                    errorBanner.classList.add('hidden');
+                }
+
+                dismissErrorBannerBtn.addEventListener('click', hideErrorBanner);
+
+                window.addEventListener('error', (event) => {
+                    if (event && event.message) {
+                        showErrorBanner(`Runtime error: ${event.message}`);
+                    }
+                });
+
+                window.addEventListener('unhandledrejection', (event) => {
+                    const reason = event && event.reason ? (event.reason.message || String(event.reason)) : 'Unhandled promise error';
+                    showErrorBanner(`Async error: ${reason}`);
+                });
+
+                function showToast(message, type = 'info') {
+                    const container = document.getElementById('toastContainer');
+                    const toast = document.createElement('div');
+                    const styles = {
+                        info: 'bg-slate-900 text-white',
+                        success: 'bg-emerald-600 text-white',
+                        error: 'bg-rose-600 text-white'
                     };
+                    toast.className = `${styles[type] || styles.info} px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold text-center transition-all duration-300 opacity-0 translate-y-2`;
+                    toast.textContent = message;
+                    container.appendChild(toast);
+                    requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
+                    setTimeout(() => {
+                        toast.classList.add('opacity-0', '-translate-y-2');
+                        setTimeout(() => toast.remove(), 300);
+                    }, 3200);
                 }
-                if (Array.isArray(data) && data.length > 0) {
-                    const first = data[0];
-                    if (first && first.type === 'Feature') {
-                        return { type: 'FeatureCollection', features: data };
+
+                function setLoading(show, text = 'Loading...') {
+                    loadingText.textContent = text;
+                    loadingOverlay.classList.toggle('hidden', !show);
+                }
+
+                function escapeHtml(str) {
+                    return String(str).replace(/[&<>"']/g, s => ({
+                        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                    }[s]));
+                }
+
+                function getNextColor() {
+                    return LAYER_COLORS[loadedLayers.length % LAYER_COLORS.length];
+                }
+
+                // 1. Initialize Leaflet Map centered on Naduvath / Malappuram, Kerala
+                const map = L.map('map', {
+                    zoomControl: false,
+                    attributionControl: false
+                }).setView([11.20, 76.22], 13);
+
+                const googleRoadLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                    maxZoom: 22
+                });
+
+                const googleHybridLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                    subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+                    maxZoom: 22
+                });
+
+                const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19
+                });
+
+                const esriLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    maxZoom: 20
+                });
+
+                function attachGoogleErrorCounter(layer) {
+                    layer.on('tileerror', () => {
+                        if (useFallbackTiles) return;
+                        googleTileErrorCount += 1;
+                        if (googleTileErrorCount >= 4 && !googleTileAlertShown) {
+                            googleTileAlertShown = true;
+                            showErrorBanner('Google tiles failed to load. Tap "Fallback Tiles" (top-right) to use OpenStreetMap / Esri.');
+                        }
+                    });
+                }
+
+                attachGoogleErrorCounter(googleRoadLayer);
+                attachGoogleErrorCounter(googleHybridLayer);
+
+                googleRoadLayer.addTo(map);
+                L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+                map.on('dragstart', () => {
+                    if (gpsWatchId !== null) followGps = false;
+                });
+
+                // 2. Base Map & Fallback Tiles Controls
+                function syncBaseMapLabels() {
+                    const modeBadge = baseMapToggleBtn.querySelector('span:last-child');
+                    if (useFallbackTiles) {
+                        const isEsri = fallbackMode === 'esri';
+                        baseMapLabel.textContent = isEsri ? 'Esri Satellite' : 'OpenStreetMap';
+                        if (modeBadge) modeBadge.textContent = isEsri ? 'Switch OSM' : 'Switch Esri';
+                        fallbackTileLabel.textContent = 'Google Tiles';
+                    } else {
+                        const isHybrid = googleMode === 'hybrid';
+                        baseMapLabel.textContent = isHybrid ? 'Google Hybrid' : 'Google Road';
+                        if (modeBadge) modeBadge.textContent = isHybrid ? 'Switch Road' : 'Switch Hybrid';
+                        fallbackTileLabel.textContent = 'Fallback Tiles';
                     }
-                    if (first && typeof first === 'object' && ('lat' in first || 'latitude' in first)) {
-                        const features = data.map((pt, i) => {
-                            const lat = Number(pt.lat ?? pt.latitude);
-                            const lng = Number(pt.lng ?? pt.lon ?? pt.longitude);
-                            if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
-                            return {
-                                type: 'Feature',
-                                properties: { index: i + 1, ...pt },
-                                geometry: { type: 'Point', coordinates: [lng, lat] }
-                            };
-                        }).filter(Boolean);
-                        if (features.length > 0) return { type: 'FeatureCollection', features };
+                }
+
+                function clearAllBaseLayers() {
+                    [googleRoadLayer, googleHybridLayer, osmLayer, esriLayer].forEach(layer => {
+                        if (map.hasLayer(layer)) {
+                            map.removeLayer(layer);
+                        }
+                    });
+                }
+
+                baseMapToggleBtn.addEventListener('click', () => {
+                    try {
+                        clearAllBaseLayers();
+                        if (useFallbackTiles) {
+                            fallbackMode = fallbackMode === 'osm' ? 'esri' : 'osm';
+                            (fallbackMode === 'esri' ? esriLayer : osmLayer).addTo(map);
+                            showToast(`Switched to ${fallbackMode === 'esri' ? 'Esri World Imagery' : 'OpenStreetMap'}`, 'info');
+                        } else {
+                            googleMode = googleMode === 'road' ? 'hybrid' : 'road';
+                            (googleMode === 'hybrid' ? googleHybridLayer : googleRoadLayer).addTo(map);
+                            showToast(`Switched to ${googleMode === 'hybrid' ? 'Google Hybrid' : 'Google Road'}`, 'info');
+                        }
+                        syncBaseMapLabels();
+                    } catch (err) {
+                        showErrorBanner(`Base map switch error: ${err.message}`);
                     }
-                    if (Array.isArray(first) && first.length >= 2 && typeof first[0] === 'number' && typeof first[1] === 'number') {
+                });
+
+                fallbackTileToggleBtn.addEventListener('click', () => {
+                    try {
+                        clearAllBaseLayers();
+                        if (!useFallbackTiles) {
+                            useFallbackTiles = true;
+                            fallbackMode = 'osm';
+                            osmLayer.addTo(map);
+                            hideErrorBanner();
+                            showToast('Switched to OpenStreetMap fallback tiles', 'info');
+                        } else {
+                            useFallbackTiles = false;
+                            googleTileErrorCount = 0;
+                            googleTileAlertShown = false;
+                            (googleMode === 'hybrid' ? googleHybridLayer : googleRoadLayer).addTo(map);
+                            showToast(`Switched back to ${googleMode === 'hybrid' ? 'Google Hybrid' : 'Google Road'}`, 'info');
+                        }
+                        syncBaseMapLabels();
+                    } catch (err) {
+                        showErrorBanner(`Fallback tile toggle error: ${err.message}`);
+                    }
+                });
+
+                syncBaseMapLabels();
+
+                // 3. Live GPS Blue Dot Tracking + Copy GPS
+                function startOrCenterGps() {
+                    if (!('geolocation' in navigator)) {
+                        showErrorBanner('Geolocation / GPS is not supported on this device.');
+                        return;
+                    }
+
+                    if (gpsWatchId !== null) {
+                        followGps = true;
+                        if (gpsMarker) {
+                            map.setView(gpsMarker.getLatLng(), Math.max(map.getZoom(), 18), { animate: true });
+                            showToast('Centered on live GPS Blue Dot', 'info');
+                        } else {
+                            showToast('Acquiring GPS fix...', 'info');
+                        }
+                        return;
+                    }
+
+                    followGps = true;
+                    gpsInfoBar.classList.remove('hidden');
+                    gpsBtn.classList.remove('bg-[#1a73e8]', 'border-blue-500');
+                    gpsBtn.classList.add('bg-emerald-600', 'border-emerald-500');
+                    gpsCoordsText.textContent = 'Acquiring GPS...';
+                    gpsAccText.textContent = 'High accuracy GPS';
+
+                    try {
+                        gpsWatchId = navigator.geolocation.watchPosition(
+                            (pos) => {
+                                const { latitude, longitude, accuracy } = pos.coords;
+                                const latlng = [latitude, longitude];
+                                const accMeters = Math.round(accuracy || 0);
+                                latestCoords = { lat: latitude.toFixed(6), lng: longitude.toFixed(6), acc: accMeters };
+
+                                gpsCoordsText.textContent = `Lat ${latestCoords.lat}, Lng ${latestCoords.lng}`;
+                                gpsAccText.textContent = `Accuracy: ±${accMeters}m`;
+
+                                if (!gpsMarker) {
+                                    const pulseIcon = L.divIcon({
+                                        className: 'gps-pulse-marker',
+                                        html: '<div class="gps-pulse-ring"></div><div class="gps-pulse-dot"></div>',
+                                        iconSize: [44, 44],
+                                        iconAnchor: [22, 22]
+                                    });
+                                    gpsMarker = L.marker(latlng, { icon: pulseIcon, zIndexOffset: 1000 }).addTo(map);
+                                    gpsAccuracyCircle = L.circle(latlng, {
+                                        radius: accuracy || 15,
+                                        color: '#1a73e8',
+                                        weight: 1.5,
+                                        fillColor: '#1a73e8',
+                                        fillOpacity: 0.15
+                                    }).addTo(map);
+                                    map.setView(latlng, 18, { animate: true });
+                                    showToast('Live GPS Blue Dot locked', 'success');
+                                } else {
+                                    gpsMarker.setLatLng(latlng);
+                                    gpsAccuracyCircle.setLatLng(latlng);
+                                    gpsAccuracyCircle.setRadius(accuracy || 15);
+                                    if (followGps) {
+                                        map.panTo(latlng, { animate: true });
+                                    }
+                                }
+                            },
+                            (err) => {
+                                let msg = 'Unable to acquire live GPS location.';
+                                if (err.code === err.PERMISSION_DENIED) msg = 'GPS permission denied. Please allow location access.';
+                                else if (err.code === err.POSITION_UNAVAILABLE) msg = 'GPS signal unavailable.';
+                                else if (err.code === err.TIMEOUT) msg = 'GPS request timed out.';
+                                gpsAccText.textContent = msg;
+                                showErrorBanner(msg);
+                            },
+                            {
+                                enableHighAccuracy: true,
+                                maximumAge: 5000,
+                                timeout: 15000
+                            }
+                        );
+                    } catch (err) {
+                        showErrorBanner(`GPS tracking error: ${err.message}`);
+                    }
+                }
+
+                function stopGps() {
+                    if (gpsWatchId !== null) {
+                        navigator.geolocation.clearWatch(gpsWatchId);
+                        gpsWatchId = null;
+                    }
+                    if (gpsMarker && map.hasLayer(gpsMarker)) {
+                        map.removeLayer(gpsMarker);
+                    }
+                    gpsMarker = null;
+
+                    if (gpsAccuracyCircle && map.hasLayer(gpsAccuracyCircle)) {
+                        map.removeLayer(gpsAccuracyCircle);
+                    }
+                    gpsAccuracyCircle = null;
+
+                    latestCoords = null;
+                    gpsInfoBar.classList.add('hidden');
+                    gpsBtn.classList.add('bg-[#1a73e8]', 'border-blue-500');
+                    gpsBtn.classList.remove('bg-emerald-600', 'border-emerald-500');
+                    showToast('Live GPS stopped', 'info');
+                }
+
+                copyGpsBtn.addEventListener('click', () => {
+                    if (!latestCoords) {
+                        showToast('Waiting for GPS coordinates...', 'info');
+                        return;
+                    }
+                    const coordsStr = `${latestCoords.lat}, ${latestCoords.lng}`;
+                    let copied = false;
+                    try {
+                        const ta = document.createElement('textarea');
+                        ta.value = coordsStr;
+                        ta.setAttribute('readonly', '');
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        copied = document.execCommand('copy');
+                        document.body.removeChild(ta);
+                    } catch {
+                        copied = false;
+                    }
+
+                    if (copied) {
+                        showToast(`Copied GPS: ${coordsStr}`, 'success');
+                    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(coordsStr)
+                            .then(() => showToast(`Copied GPS: ${coordsStr}`, 'success'))
+                            .catch(() => showErrorBanner(`GPS Coordinates: ${coordsStr}`));
+                    } else {
+                        showErrorBanner(`GPS Coordinates: ${coordsStr}`);
+                    }
+                });
+
+                gpsBtn.addEventListener('click', startOrCenterGps);
+                stopGpsBtn.addEventListener('click', stopGps);
+
+                // 4. Drawer & Tabs
+                function openDrawer() {
+                    drawerBackdrop.classList.remove('hidden');
+                    drawerPanel.classList.remove('translate-y-full');
+                }
+
+                function closeDrawer() {
+                    drawerBackdrop.classList.add('hidden');
+                    drawerPanel.classList.add('translate-y-full');
+                }
+
+                openDrawerBtn.addEventListener('click', openDrawer);
+                closeDrawerBtn.addEventListener('click', closeDrawer);
+                drawerBackdrop.addEventListener('click', closeDrawer);
+
+                function switchTab(tab) {
+                    const isSearch = tab === 'search';
+                    tabSearchPanel.classList.toggle('hidden', !isSearch);
+                    tabLayersPanel.classList.toggle('hidden', isSearch);
+
+                    tabSearchBtn.classList.toggle('text-[#1a73e8]', isSearch);
+                    tabSearchBtn.classList.toggle('border-[#1a73e8]', isSearch);
+                    tabSearchBtn.classList.toggle('font-bold', isSearch);
+                    tabSearchBtn.classList.toggle('text-slate-500', !isSearch);
+                    tabSearchBtn.classList.toggle('border-transparent', !isSearch);
+                    tabSearchBtn.classList.toggle('font-semibold', !isSearch);
+
+                    tabLayersBtn.classList.toggle('text-[#1a73e8]', !isSearch);
+                    tabLayersBtn.classList.toggle('border-[#1a73e8]', !isSearch);
+                    tabLayersBtn.classList.toggle('font-bold', !isSearch);
+                    tabLayersBtn.classList.toggle('text-slate-500', isSearch);
+                    tabLayersBtn.classList.toggle('border-transparent', isSearch);
+                    tabLayersBtn.classList.toggle('font-semibold', isSearch);
+                }
+
+                tabSearchBtn.addEventListener('click', () => switchTab('search'));
+                tabLayersBtn.addEventListener('click', () => switchTab('layers'));
+
+                // 5. Panchayat Search & JSON Download
+                function extractNameFromUrl(url) {
+                    try {
+                        const clean = url.split('?')[0].split('#')[0];
+                        const file = clean.substring(clean.lastIndexOf('/') + 1);
+                        const decoded = decodeURIComponent(file).replace(/\.(geo)?json$/i, '').replace(/[_-]+/g, ' ').trim();
+                        return decoded || 'Panchayat Layer';
+                    } catch {
+                        return 'Panchayat Layer';
+                    }
+                }
+
+                function toRawGitHubUrl(url) {
+                    const trimmed = url.trim();
+                    const blobMatch = trimmed.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i);
+                    if (blobMatch) {
+                        const [, user, repo, branch, filePath] = blobMatch;
+                        return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${filePath}`;
+                    }
+                    return trimmed;
+                }
+
+                function parseUrlsTxt(text) {
+                    const lines = String(text || '').split(/\r?\n/);
+                    const results = [];
+                    const seen = new Set();
+
+                    for (const rawLine of lines) {
+                        const line = rawLine.trim();
+                        if (!line || line.startsWith('#')) continue;
+
+                        let name = '';
+                        let url = '';
+
+                        if (line.includes('|')) {
+                            const parts = line.split('|');
+                            name = parts[0].trim();
+                            url = parts.slice(1).join('|').trim();
+                        } else if (line.includes(':') && /https?:\/\//i.test(line)) {
+                            const urlIdx = line.search(/https?:\/\//i);
+                            name = line.slice(0, urlIdx).replace(/[:,-]+$/, '').trim();
+                            url = line.slice(urlIdx).trim();
+                        } else if (line.includes(',') && /https?:\/\//i.test(line)) {
+                            const urlIdx = line.search(/https?:\/\//i);
+                            name = line.slice(0, urlIdx).replace(/[,:-]+$/, '').trim();
+                            url = line.slice(urlIdx).trim();
+                        } else {
+                            const urlMatch = line.match(/https?:\/\/\S+/i);
+                            if (urlMatch) {
+                                url = urlMatch[0].trim();
+                                name = line.replace(url, '').replace(/[:|,-]+/g, ' ').trim();
+                            }
+                        }
+
+                        if (!url || !/^https?:\/\//i.test(url)) continue;
+                        const rawUrl = toRawGitHubUrl(url);
+                        if (seen.has(rawUrl)) continue;
+                        seen.add(rawUrl);
+
+                        if (!name) {
+                            name = extractNameFromUrl(rawUrl);
+                        }
+                        results.push({ name, originalUrl: url, rawUrl });
+                    }
+
+                    return results;
+                }
+
+                async function fetchUrlsTxt() {
+                    panchayatCountText.textContent = 'Loading urls.txt...';
+                    const sources = [
+                        { label: 'GitHub Raw', url: URLS_TXT_RAW },
+                        { label: 'jsDelivr CDN', url: URLS_TXT_CDN },
+                        { label: 'AllOrigins', url: `https://api.allorigins.win/raw?url=${encodeURIComponent(URLS_TXT_RAW)}` }
+                    ];
+
+                    for (const src of sources) {
+                        try {
+                            const response = await fetch(src.url, { cache: 'no-cache' });
+                            if (!response.ok) continue;
+                            const text = await response.text();
+                            const parsed = parseUrlsTxt(text);
+                            if (parsed.length > 0) {
+                                panchayatEntries = parsed;
+                                panchayatCountText.textContent = `${parsed.length} panchayats (${src.label})`;
+                                renderPanchayatList();
+                                return;
+                            }
+                        } catch {
+                            // Try next fallback source
+                        }
+                    }
+
+                    panchayatCountText.textContent = 'Auto-load blocked; use Paste/Upload urls.txt';
+                    renderPanchayatList();
+                }
+
+                async function downloadPanchayatJson(entry) {
+                    const targetUrl = entry.rawUrl;
+                    const safeSlug = entry.name.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '') || 'panchayat_wards';
+                    const fileName = `${safeSlug}.json`;
+
+                    setLoading(true, `Downloading ${entry.name}...`);
+                    try {
+                        const response = await fetch(targetUrl, { cache: 'no-cache' });
+                        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                        const blob = await response.blob();
+                        const blobUrl = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = blobUrl;
+                        link.download = fileName;
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+                    } catch {
+                        // Direct browser download / tab fallback if CORS blocks fetch()
+                        const link = document.createElement('a');
+                        link.href = targetUrl;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                        link.download = fileName;
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                    } finally {
+                        setLoading(false);
+                        downloadGuideText.textContent = `Downloaded "${entry.name}" -> Tap 'Upload JSON / GeoJSON Layer' above to load on map.`;
+                        downloadGuideBanner.classList.remove('hidden');
+                        showToast(`Downloading ${entry.name}...`, 'success');
+                    }
+                }
+
+                function renderPanchayatList() {
+                    const query = panchayatSearchInput.value.trim().toLowerCase();
+                    const matches = panchayatEntries.filter(entry =>
+                        entry.name.toLowerCase().includes(query) || entry.rawUrl.toLowerCase().includes(query)
+                    );
+
+                    panchayatList.innerHTML = '';
+
+                    if (matches.length === 0) {
+                        panchayatList.innerHTML = `
+                            <div class="text-center py-8 px-4 text-slate-400">
+                                <div class="text-sm font-semibold text-slate-600">${panchayatEntries.length === 0 ? 'No panchayat list loaded' : 'No matching panchayat found'}</div>
+                                <div class="text-xs mt-1">${panchayatEntries.length === 0 ? 'Tap "Paste urls.txt" or "Upload urls.txt" above.' : 'Try another panchayat name.'}</div>
+                            </div>`;
+                        return;
+                    }
+
+                    matches.forEach(entry => {
+                        const itemEl = document.createElement('div');
+                        itemEl.className = 'p-3 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-2.5 shadow-sm';
+                        itemEl.innerHTML = `
+                            <div class="min-w-0 flex-1">
+                                <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(entry.name)}</div>
+                                <div class="text-[11px] text-slate-400 truncate">${escapeHtml(entry.rawUrl)}</div>
+                            </div>
+                            <button type="button" class="download-json-btn shrink-0 bg-blue-50 hover:bg-blue-100 text-[#1a73e8] border border-blue-200 text-xs font-bold px-3 py-2 min-h-[40px] rounded-xl active:scale-95 transition flex items-center gap-1.5">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                                </svg>
+                                <span>Download JSON</span>
+                            </button>
+                        `;
+                        itemEl.querySelector('.download-json-btn').addEventListener('click', () => downloadPanchayatJson(entry));
+                        panchayatList.appendChild(itemEl);
+                    });
+                }
+
+                // 6. Smart GeoJSON / JSON Normalizer & Local File Upload (100% client-side, zero CORS)
+                function normalizeToGeoJson(data) {
+                    if (!data || typeof data !== 'object') return null;
+
+                    if (data.type === 'FeatureCollection' && Array.isArray(data.features)) {
+                        return data;
+                    }
+
+                    if (data.type === 'Feature' && data.geometry) {
                         return {
                             type: 'FeatureCollection',
-                            features: data.map((pair, i) => ({
-                                type: 'Feature',
-                                properties: { index: i + 1 },
-                                geometry: { type: 'Point', coordinates: [pair[1], pair[0]] }
-                            }))
+                            features: [data]
                         };
                     }
-                }
-                return null;
-            }
 
-            // Build Popup Table
-            function buildPopup(props, layerName) {
-                let html = `<div class="min-w-[180px]"><div class="text-xs font-bold text-[#1a73e8] uppercase tracking-wide mb-1.5 border-b border-slate-100 pb-1">${escapeHtml(layerName)}</div>`;
-                if (!props || Object.keys(props).length === 0) {
-                    html += `<div class="text-xs text-slate-500">No properties available.</div>`;
-                } else {
-                    html += `<table class="w-full text-xs border-collapse">`;
-                    for (const [k, v] of Object.entries(props)) {
-                        if (v === null || v === undefined || v === '') continue;
-                        html += `<tr class="border-b border-slate-100 last:border-0">
-                            <td class="py-1 pr-2 font-semibold text-slate-600 align-top">${escapeHtml(k)}</td>
-                            <td class="py-1 text-slate-800 break-words">${escapeHtml(v)}</td>
-                        </tr>`;
+                    const geometryTypes = [
+                        'Polygon', 'MultiPolygon', 'Point', 'MultiPoint',
+                        'LineString', 'MultiLineString', 'GeometryCollection'
+                    ];
+                    if (geometryTypes.includes(data.type) && (data.coordinates || data.geometries)) {
+                        return {
+                            type: 'FeatureCollection',
+                            features: [{
+                                type: 'Feature',
+                                properties: {},
+                                geometry: data
+                            }]
+                        };
                     }
-                    html += `</table>`;
-                }
-                return html + `</div>`;
-            }
 
-            // Render GeoJSON onto Map
-            function renderGeoJsonLayer(item, rawJson, shouldFitBounds = true) {
-                const normalized = normalizeToGeoJson(rawJson);
-                if (!normalized || !normalized.features.length) {
-                    throw new Error('No valid GeoJSON features found');
-                }
+                    if (Array.isArray(data) && data.length > 0) {
+                        const first = data[0];
+                        if (first && first.type === 'Feature' && first.geometry) {
+                            return {
+                                type: 'FeatureCollection',
+                                features: data
+                            };
+                        }
 
-                // Remove old instance if reloading
-                if (activeLayers.has(item.id)) {
-                    const prev = activeLayers.get(item.id);
-                    if (map.hasLayer(prev.leafletLayer)) map.removeLayer(prev.leafletLayer);
-                }
+                        if (first && typeof first === 'object' && ('lat' in first || 'latitude' in first)) {
+                            const features = data.map((row, idx) => {
+                                const lat = Number(row.lat ?? row.latitude);
+                                const lng = Number(row.lng ?? row.lon ?? row.longitude);
+                                if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+                                return {
+                                    type: 'Feature',
+                                    properties: { index: idx + 1, ...row },
+                                    geometry: {
+                                        type: 'Point',
+                                        coordinates: [lng, lat]
+                                    }
+                                };
+                            }).filter(Boolean);
+                            if (features.length > 0) {
+                                return { type: 'FeatureCollection', features };
+                            }
+                        }
 
-                const leafletLayer = L.geoJSON(normalized, {
-                    style: {
-                        color: item.color,
-                        weight: 2.5,
-                        opacity: 0.95,
-                        fillColor: item.color,
-                        fillOpacity: 0.18
-                    },
-                    pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
-                        radius: 7,
-                        fillColor: item.color,
-                        color: '#ffffff',
-                        weight: 2,
-                        fillOpacity: 0.92
-                    }),
-                    onEachFeature: (feature, layer) => {
-                        layer.bindPopup(buildPopup(feature.properties, item.name));
+                        if (Array.isArray(first) && first.length >= 2 && typeof first[0] === 'number' && typeof first[1] === 'number') {
+                            return {
+                                type: 'FeatureCollection',
+                                features: data.map((pair, idx) => ({
+                                    type: 'Feature',
+                                    properties: { index: idx + 1 },
+                                    geometry: {
+                                        type: 'Point',
+                                        coordinates: [pair[1], pair[0]]
+                                    }
+                                }))
+                            };
+                        }
                     }
-                }).addTo(map);
 
-                activeLayers.set(item.id, {
-                    leafletLayer,
-                    visible: true,
-                    featureCount: normalized.features.length
-                });
-
-                if (shouldFitBounds) {
-                    try {
-                        const bounds = leafletLayer.getBounds();
-                        if (bounds.isValid()) map.fitBounds(bounds, { padding: [45, 45] });
-                    } catch {}
+                    return null;
                 }
 
-                updateHeaderBadge();
-                renderSavedList();
-                return normalized.features.length;
-            }
-
-            // Load layer from URL
-            async function loadLayerById(item, forceReload = false) {
-                if (item.isLocal) {
-                    const active = activeLayers.get(item.id);
-                    if (active && !active.visible) {
-                        active.leafletLayer.addTo(map);
-                        active.visible = true;
-                        updateHeaderBadge();
-                        renderSavedList();
+                function buildFeaturePopup(props, layerName) {
+                    let html = `<div class="min-w-[180px]"><div class="text-xs font-bold text-[#1a73e8] uppercase tracking-wide mb-1.5 border-b border-slate-100 pb-1">${escapeHtml(layerName)}</div>`;
+                    if (!props || typeof props !== 'object' || Object.keys(props).length === 0) {
+                        html += `<div class="text-xs text-slate-500">No ward/feature properties found.</div>`;
+                    } else {
+                        html += `<table class="w-full text-xs border-collapse">`;
+                        for (const [key, val] of Object.entries(props)) {
+                            if (val === null || val === undefined || val === '') continue;
+                            html += `<tr class="border-b border-slate-100 last:border-0">
+                                <td class="py-1 pr-2 font-semibold text-slate-600 align-top">${escapeHtml(key)}</td>
+                                <td class="py-1 text-slate-800 break-words">${escapeHtml(val)}</td>
+                            </tr>`;
+                        }
+                        html += `</table>`;
                     }
-                    return;
+                    return `${html}</div>`;
                 }
 
-                if (!forceReload && activeLayers.has(item.id)) {
-                    const active = activeLayers.get(item.id);
-                    active.leafletLayer.addTo(map);
-                    active.visible = true;
-                    try {
-                        const b = active.leafletLayer.getBounds();
-                        if (b.isValid()) map.fitBounds(b, { padding: [45, 45] });
-                    } catch {}
-                    updateHeaderBadge();
-                    renderSavedList();
-                    return;
-                }
+                function addGeoJsonLayerToMap(layerName, rawJson, shouldFitBounds = true) {
+                    const normalized = normalizeToGeoJson(rawJson);
+                    if (!normalized || !Array.isArray(normalized.features) || normalized.features.length === 0) {
+                        throw new Error('No valid GeoJSON features or coordinates found in file.');
+                    }
 
-            // Render GeoJSON onto Map (100% local, zero CORS)
-            function addGeoJsonLayer(name, rawJson, shouldFitBounds = true) {
-                const normalized = normalizeToGeoJson(rawJson);
-                if (!normalized || !normalized.features.length) {
-                    throw new Error('No valid GeoJSON features found');
-                }
+                    const color = getNextColor();
+                    const leafletLayer = L.geoJSON(normalized, {
+                        style: {
+                            color,
+                            weight: 2.5,
+                            opacity: 0.95,
+                            fillColor: color,
+                            fillOpacity: 0.18
+                        },
+                        pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+                            radius: 7,
+                            fillColor: color,
+                            color: '#ffffff',
+                            weight: 2,
+                            fillOpacity: 0.92
+                        }),
+                        onEachFeature: (feature, layer) => {
+                            layer.bindPopup(buildFeaturePopup(feature.properties, layerName));
+                        }
+                    }).addTo(map);
 
-                const color = getNextColor();
-                const leafletLayer = L.geoJSON(normalized, {
-                    style: {
+                    const layerRecord = {
+                        id: `layer_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                        name: layerName,
                         color,
-                        weight: 2.5,
-                        opacity: 0.95,
-                        fillColor: color,
-                        fillOpacity: 0.18
-                    },
-                    pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
-                        radius: 7,
-                        fillColor: color,
-                        color: '#ffffff',
-                        weight: 2,
-                        fillOpacity: 0.92
-                    }),
-                    onEachFeature: (feature, layer) => {
-                        layer.bindPopup(buildPopup(feature.properties, name));
-                    }
-                }).addTo(map);
-
-                const layerObj = {
-                    id: `layer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                    name,
-                    color,
-                    leafletLayer,
-                    visible: true,
-                    featureCount: normalized.features.length
-                };
-                loadedLayers.unshift(layerObj);
-
-                if (shouldFitBounds) {
-                    try {
-                        const bounds = leafletLayer.getBounds();
-                        if (bounds.isValid()) map.fitBounds(bounds, { padding: [45, 45] });
-                    } catch {}
-                }
-
-                updateHeaderBadge();
-                renderActiveLayersList();
-                return layerObj.featureCount;
-            }
-
-            function updateHeaderBadge() {
-                const visibleCount = loadedLayers.filter(l => l.visible).length;
-                layerCountBadge.textContent = visibleCount;
-                layerCountBadge.classList.toggle('hidden', visibleCount === 0);
-                tabLayerCount.textContent = loadedLayers.length;
-                tabLayerCount.classList.toggle('hidden', loadedLayers.length === 0);
-            }
-
-            // Render Active Layers List inside Drawer
-            function renderActiveLayersList() {
-                activeLayersList.innerHTML = '';
-
-                if (loadedLayers.length === 0) {
-                    activeLayersList.innerHTML = `
-                        <div class="text-center py-10 px-4 text-slate-400">
-                            <svg class="w-10 h-10 mx-auto mb-2 opacity-60" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-                            </svg>
-                            <div class="text-sm font-semibold text-slate-600">No active layers yet</div>
-                            <div class="text-xs mt-1">Download a panchayat JSON file and upload it using the blue button above.</div>
-                        </div>`;
-                    return;
-                }
-
-                loadedLayers.forEach(item => {
-                    const card = document.createElement('div');
-                    card.className = `p-3 rounded-2xl border transition ${item.visible ? 'bg-blue-50/70 border-blue-200' : 'bg-white border-slate-200'}`;
-                    card.innerHTML = `
-                        <div class="flex items-start gap-3">
-                            <input type="checkbox" ${item.visible ? 'checked' : ''} class="layer-toggle mt-1 w-4.5 h-4.5 rounded text-[#1a73e8] focus:ring-[#1a73e8] cursor-pointer shrink-0">
-                            <div class="flex-1 min-w-0">
-                                <div class="flex items-center gap-2">
-                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${item.color}"></span>
-                                    <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
-                                </div>
-                                <div class="text-[11px] font-medium text-[#1a73e8] mt-1">${item.featureCount} feature${item.featureCount === 1 ? '' : 's'} loaded</div>
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-end gap-1.5 mt-2.5 pt-2 border-t border-slate-200/60">
-                            <button class="zoom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-95">Zoom</button>
-                            <button class="delete-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 active:scale-95">Remove</button>
-                        </div>
-                    `;
-
-                    // Toggle Visibility
-                    card.querySelector('.layer-toggle').addEventListener('change', (e) => {
-                        item.visible = e.target.checked;
-                        if (item.visible) item.leafletLayer.addTo(map);
-                        else map.removeLayer(item.leafletLayer);
-                        updateHeaderBadge();
-                        renderActiveLayersList();
-                    });
-
-                    // Zoom to Layer
-                    card.querySelector('.zoom-btn').addEventListener('click', () => {
-                        if (!item.visible) {
-                            item.visible = true;
-                            item.leafletLayer.addTo(map);
-                            updateHeaderBadge();
-                            renderActiveLayersList();
-                        }
-                        try {
-                            const b = item.leafletLayer.getBounds();
-                            if (b.isValid()) map.fitBounds(b, { padding: [45, 45] });
-                        } catch {}
-                        closeDrawer();
-                    });
-
-                    // Remove Layer
-                    card.querySelector('.delete-btn').addEventListener('click', () => {
-                        if (map.hasLayer(item.leafletLayer)) map.removeLayer(item.leafletLayer);
-                        loadedLayers = loadedLayers.filter(l => l.id !== item.id);
-                        updateHeaderBadge();
-                        renderActiveLayersList();
-                        showToast(`Removed "${item.name}"`, 'info');
-                    });
-
-                    activeLayersList.appendChild(card);
-                });
-            }
-
-            // Drawer Open/Close
-            function openDrawer() {
-                drawerBackdrop.classList.remove('hidden');
-                drawerPanel.classList.remove('translate-y-full');
-            }
-            function closeDrawer() {
-                drawerBackdrop.classList.add('hidden');
-                drawerPanel.classList.add('translate-y-full');
-            }
-            openDrawerBtn.addEventListener('click', openDrawer);
-            closeDrawerBtn.addEventListener('click', closeDrawer);
-            drawerBackdrop.addEventListener('click', closeDrawer);
-
-            // Base Map Toggle (Google Road <-> Google Hybrid)
-            baseMapToggleBtn.addEventListener('click', () => {
-                isHybridMode = !isHybridMode;
-                if (isHybridMode) {
-                    map.removeLayer(googleRoad);
-                    googleHybrid.addTo(map);
-                    baseMapLabel.textContent = 'Road';
-            // Local Multi-File Upload (.json, .geojson)
-            localFileInput.addEventListener('change', (e) => {
-                const files = Array.from(e.target.files || []);
-                if (files.length === 0) return;
-
-                let loadedCount = 0;
-                files.forEach((file) => {
-                    const reader = new FileReader();
-                    reader.onload = (evt) => {
-                        try {
-                            const json = JSON.parse(evt.target.result);
-                            const name = file.name.replace(/\.(geo)?json$/i, '').replace(/[_-]+/g, ' ').trim() || 'Ward Layer';
-                            const count = addGeoJsonLayer(name, json, loadedCount === files.length - 1);
-                            loadedCount++;
-                            drawerStatusText.textContent = `Loaded "${name}" (${count} features)`;
-                            showToast(`Loaded ${name} (${count} features)`, 'success');
-                            downloadGuideBanner.classList.add('hidden');
-                            switchTab('layers');
-                        } catch (err) {
-                            showToast(`Invalid JSON (${file.name}): ${err.message}`, 'error');
-                        }
+                        leafletLayer,
+                        visible: true,
+                        featureCount: normalized.features.length
                     };
-                    reader.readAsText(file);
-                });
-                e.target.value = '';
-            });
+                    loadedLayers.unshift(layerRecord);
 
-            // Dismiss Download Guide Banner
-            dismissGuideBtn.addEventListener('click', () => {
-                downloadGuideBanner.classList.add('hidden');
-            });
+                    if (shouldFitBounds) {
+                        try {
+                            const bounds = leafletLayer.getBounds();
+                            if (bounds && bounds.isValid()) {
+                                map.fitBounds(bounds, { padding: [45, 45], maxZoom: 17 });
+                            }
+                        } catch {
+                            // Ignore bounds error on single point or edge cases
+                        }
+                    }
 
-            // Panchayat Search Input
-            panchayatSearchInput.addEventListener('input', () => {
-                clearPanchayatSearchBtn.classList.toggle('hidden', !panchayatSearchInput.value);
-                renderPanchayatList();
-            });
-            clearPanchayatSearchBtn.addEventListener('click', () => {
-                panchayatSearchInput.value = '';
-                clearPanchayatSearchBtn.classList.add('hidden');
-                renderPanchayatList();
-                panchayatSearchInput.focus();
-            });
-
-            // Paste urls.txt fallback
-            togglePasteUrlsBtn.addEventListener('click', () => {
-                pasteUrlsBox.classList.toggle('hidden');
-            });
-            cancelPasteUrlsBtn.addEventListener('click', () => {
-                pasteUrlsBox.classList.add('hidden');
-            });
-            applyPasteUrlsBtn.addEventListener('click', () => {
-                const parsed = parseUrlsTxt(pasteUrlsTextarea.value);
-                if (parsed.length === 0) {
-                    showToast('No valid URLs found in pasted text', 'error');
-                    return;
+                    updateLayerBadges();
+                    renderActiveLayersList();
+                    return layerRecord.featureCount;
                 }
-                panchayatEntries = parsed;
-                panchayatCountText.textContent = `${parsed.length} panchayats loaded (Pasted)`;
-                pasteUrlsBox.classList.add('hidden');
-                renderPanchayatList();
-                showToast(`Loaded ${parsed.length} panchayats`, 'success');
-            });
 
-            // Upload local urls.txt fallback
-            uploadUrlsTxtInput.addEventListener('change', (e) => {
-                const file = e.target.files[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = (evt) => {
-                    const parsed = parseUrlsTxt(evt.target.result);
+                function updateLayerBadges() {
+                    const visibleCount = loadedLayers.filter(l => l.visible).length;
+                    layerCountBadge.textContent = visibleCount;
+                    layerCountBadge.classList.toggle('hidden', visibleCount === 0);
+
+                    tabLayerCount.textContent = loadedLayers.length;
+                    tabLayerCount.classList.toggle('hidden', loadedLayers.length === 0);
+                }
+
+                function renderActiveLayersList() {
+                    activeLayersList.innerHTML = '';
+
+                    if (loadedLayers.length === 0) {
+                        activeLayersList.innerHTML = `
+                            <div class="text-center py-10 px-4 text-slate-400">
+                                <svg class="w-10 h-10 mx-auto mb-2 opacity-60" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+                                </svg>
+                                <div class="text-sm font-semibold text-slate-600">No active layers loaded</div>
+                                <div class="text-xs mt-1">Download a panchayat JSON and tap "Upload JSON / GeoJSON Layer" above.</div>
+                            </div>`;
+                        return;
+                    }
+
+                    loadedLayers.forEach(item => {
+                        const card = document.createElement('div');
+                        card.className = `p-3 rounded-2xl border transition ${item.visible ? 'bg-blue-50/70 border-blue-200' : 'bg-white border-slate-200'}`;
+                        card.innerHTML = `
+                            <div class="flex items-start gap-3">
+                                <input type="checkbox" ${item.visible ? 'checked' : ''} aria-label="Toggle ${escapeHtml(item.name)}" class="layer-toggle mt-1 w-5 h-5 rounded text-[#1a73e8] focus:ring-[#1a73e8] cursor-pointer shrink-0">
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${item.color}"></span>
+                                        <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
+                                    </div>
+                                    <div class="text-[11px] font-medium text-[#1a73e8] mt-1">${item.featureCount} feature${item.featureCount === 1 ? '' : 's'}</div>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-end gap-2 mt-2.5 pt-2 border-t border-slate-200/70">
+                                <button type="button" class="zoom-layer-btn px-3.5 py-2 min-h-[38px] text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-95">Zoom</button>
+                                <button type="button" class="delete-layer-btn px-3.5 py-2 min-h-[38px] text-xs font-semibold rounded-xl bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 active:scale-95">Delete</button>
+                            </div>
+                        `;
+
+                        card.querySelector('.layer-toggle').addEventListener('change', (e) => {
+                            item.visible = e.target.checked;
+                            if (item.visible) {
+                                item.leafletLayer.addTo(map);
+                            } else if (map.hasLayer(item.leafletLayer)) {
+                                map.removeLayer(item.leafletLayer);
+                            }
+                            updateLayerBadges();
+                            renderActiveLayersList();
+                        });
+
+                        card.querySelector('.zoom-layer-btn').addEventListener('click', () => {
+                            if (!item.visible) {
+                                item.visible = true;
+                                item.leafletLayer.addTo(map);
+                                updateLayerBadges();
+                                renderActiveLayersList();
+                            }
+                            try {
+                                const bounds = item.leafletLayer.getBounds();
+                                if (bounds && bounds.isValid()) {
+                                    map.fitBounds(bounds, { padding: [45, 45], maxZoom: 17 });
+                                }
+                            } catch {
+                                // Ignore bounds error
+                            }
+                            closeDrawer();
+                        });
+
+                        card.querySelector('.delete-layer-btn').addEventListener('click', () => {
+                            if (map.hasLayer(item.leafletLayer)) {
+                                map.removeLayer(item.leafletLayer);
+                            }
+                            loadedLayers = loadedLayers.filter(l => l.id !== item.id);
+                            updateLayerBadges();
+                            renderActiveLayersList();
+                            showToast(`Deleted "${item.name}"`, 'info');
+                        });
+
+                        activeLayersList.appendChild(card);
+                    });
+                }
+
+                // Local JSON / GeoJSON Multi-File Upload via FileReader
+                localFileInput.addEventListener('change', (e) => {
+                    const files = Array.from(e.target.files || []);
+                    if (files.length === 0) return;
+
+                    let processed = 0;
+                    files.forEach((file) => {
+                        const reader = new FileReader();
+                        reader.onload = (evt) => {
+                            try {
+                                const parsed = JSON.parse(evt.target.result);
+                                const layerName = file.name.replace(/\.(geo)?json$/i, '').replace(/[_-]+/g, ' ').trim() || 'Panchayat Layer';
+                                const count = addGeoJsonLayerToMap(layerName, parsed, processed === files.length - 1);
+                                processed += 1;
+                                hideErrorBanner();
+                                downloadGuideBanner.classList.add('hidden');
+                                drawerStatusText.textContent = `Loaded "${layerName}" (${count} features)`;
+                                showToast(`Loaded ${layerName} (${count} features)`, 'success');
+                                switchTab('layers');
+                            } catch (err) {
+                                const errMsg = `JSON/GeoJSON error in "${file.name}": ${err.message}`;
+                                showErrorBanner(errMsg);
+                                showToast(errMsg, 'error');
+                            }
+                        };
+                        reader.onerror = () => {
+                            const errMsg = `Could not read file "${file.name}".`;
+                            showErrorBanner(errMsg);
+                            showToast(errMsg, 'error');
+                        };
+                        reader.readAsText(file);
+                    });
+
+                    e.target.value = '';
+                });
+
+                dismissGuideBtn.addEventListener('click', () => {
+                    downloadGuideBanner.classList.add('hidden');
+                });
+
+                // Panchayat Search Input & Paste/Upload urls.txt Fallbacks
+                panchayatSearchInput.addEventListener('input', () => {
+                    clearPanchayatSearchBtn.classList.toggle('hidden', !panchayatSearchInput.value);
+                    renderPanchayatList();
+                });
+
+                clearPanchayatSearchBtn.addEventListener('click', () => {
+                    panchayatSearchInput.value = '';
+                    clearPanchayatSearchBtn.classList.add('hidden');
+                    renderPanchayatList();
+                    panchayatSearchInput.focus();
+                });
+
+                togglePasteUrlsBtn.addEventListener('click', () => {
+                    pasteUrlsBox.classList.toggle('hidden');
+                });
+
+                cancelPasteUrlsBtn.addEventListener('click', () => {
+                    pasteUrlsBox.classList.add('hidden');
+                });
+
+                applyPasteUrlsBtn.addEventListener('click', () => {
+                    const parsed = parseUrlsTxt(pasteUrlsTextarea.value);
                     if (parsed.length === 0) {
-                        showToast('No valid URLs found in urls.txt', 'error');
+                        showErrorBanner('No valid URLs found in pasted urls.txt text.');
                         return;
                     }
                     panchayatEntries = parsed;
-                    panchayatCountText.textContent = `${parsed.length} panchayats loaded (Local urls.txt)`;
+                    panchayatCountText.textContent = `${parsed.length} panchayats (Pasted)`;
+                    pasteUrlsBox.classList.add('hidden');
+                    hideErrorBanner();
                     renderPanchayatList();
                     showToast(`Loaded ${parsed.length} panchayats`, 'success');
-                };
-                reader.readAsText(file);
-                e.target.value = '';
-            });
+                });
 
-            // Disable GPS auto-follow if user drags the map
-            map.on('dragstart', () => {
-                if (gpsWatchId !== null) followGps = false;
-            });
-
-            // Live GPS Blue Dot Tracking
-            function startOrCenterGps() {
-                if (!('geolocation' in navigator)) {
-                    showToast('GPS is not supported on this device', 'error');
-                    return;
-                }
-
-                if (gpsWatchId !== null) {
-                    followGps = true;
-                    if (gpsMarker) {
-                        map.setView(gpsMarker.getLatLng(), Math.max(map.getZoom(), 18), { animate: true });
-                        showToast('Centered on live GPS', 'info');
-                    }
-                    return;
-                }
-
-                followGps = true;
-                gpsInfoBar.classList.remove('hidden');
-                gpsBtn.classList.remove('bg-[#1a73e8]');
-                gpsBtn.classList.add('bg-emerald-600', 'border-emerald-500');
-                gpsCoordsText.textContent = 'Acquiring GPS...';
-                gpsAccText.textContent = 'High accuracy enabled';
-
-                gpsWatchId = navigator.geolocation.watchPosition(
-                    (pos) => {
-                        const { latitude, longitude, accuracy } = pos.coords;
-                        const latlng = [latitude, longitude];
-                        gpsCoordsText.textContent = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-                        gpsAccText.textContent = `Accuracy: ±${Math.round(accuracy)} m`;
-
-                        if (!gpsMarker) {
-                            const pulseIcon = L.divIcon({
-                                className: 'gps-pulse-marker',
-                                html: '<div class="gps-pulse-ring"></div><div class="gps-pulse-dot"></div>',
-                                iconSize: [44, 44],
-                                iconAnchor: [22, 22]
-                            });
-                            gpsMarker = L.marker(latlng, { icon: pulseIcon, zIndexOffset: 1000 }).addTo(map);
-                            gpsAccuracyCircle = L.circle(latlng, {
-                                radius: accuracy,
-                                color: '#1a73e8',
-                                weight: 1.5,
-                                fillColor: '#1a73e8',
-                                fillOpacity: 0.14
-                            }).addTo(map);
-                            map.setView(latlng, 18, { animate: true });
-                            showToast('GPS locked', 'success');
-                        } else {
-                            gpsMarker.setLatLng(latlng);
-                            gpsAccuracyCircle.setLatLng(latlng);
-                            gpsAccuracyCircle.setRadius(accuracy);
-                            if (followGps) map.panTo(latlng, { animate: true });
+                uploadUrlsTxtInput.addEventListener('change', (e) => {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        const parsed = parseUrlsTxt(evt.target.result);
+                        if (parsed.length === 0) {
+                            showErrorBanner(`No valid URLs found in "${file.name}".`);
+                            return;
                         }
-                    },
-                    (err) => {
-                        let msg = 'GPS error';
-                        if (err.code === err.PERMISSION_DENIED) msg = 'GPS permission denied';
-                        else if (err.code === err.POSITION_UNAVAILABLE) msg = 'GPS signal unavailable';
-                        else if (err.code === err.TIMEOUT) msg = 'GPS request timed out';
-                        gpsAccText.textContent = msg;
-                        showToast(msg, 'error');
-                    },
-                    {
-                        enableHighAccuracy: true,
-                        maximumAge: 1000,
-                        timeout: 12000
-                    }
-                );
+                        panchayatEntries = parsed;
+                        panchayatCountText.textContent = `${parsed.length} panchayats (${file.name})`;
+                        hideErrorBanner();
+                        renderPanchayatList();
+                        showToast(`Loaded ${parsed.length} panchayats`, 'success');
+                    };
+                    reader.readAsText(file);
+                    e.target.value = '';
+                });
+
+                // Initial Render & Fetch
+                renderActiveLayersList();
+                renderPanchayatList();
+                fetchUrlsTxt();
+            } catch (err) {
+                const banner = document.getElementById('errorBanner');
+                const textEl = document.getElementById('errorBannerText');
+                if (banner && textEl) {
+                    textEl.textContent = `Map startup error: ${err.message}`;
+                    banner.classList.remove('hidden');
+                }
             }
-
-            function stopGps() {
-                if (gpsWatchId !== null) {
-                    navigator.geolocation.clearWatch(gpsWatchId);
-                    gpsWatchId = null;
-                }
-                if (gpsMarker) {
-                    map.removeLayer(gpsMarker);
-                    gpsMarker = null;
-                }
-                if (gpsAccuracyCircle) {
-                    map.removeLayer(gpsAccuracyCircle);
-                    gpsAccuracyCircle = null;
-                }
-                gpsInfoBar.classList.add('hidden');
-                gpsBtn.classList.add('bg-[#1a73e8]');
-                gpsBtn.classList.remove('bg-emerald-600', 'border-emerald-500');
-                showToast('GPS tracking stopped', 'info');
-            }
-
-            gpsBtn.addEventListener('click', startOrCenterGps);
-            stopGpsBtn.addEventListener('click', stopGps);
-
-            // Init
-            renderActiveLayersList();
-            fetchUrlsTxt();
-        })();
+        }
     </script>
 </body>
 </html>
