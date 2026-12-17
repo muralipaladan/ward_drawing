@@ -151,8 +151,8 @@
         <!-- Drawer Header -->
         <div class="px-4 pb-3 pt-1 flex items-center justify-between border-b border-slate-100">
             <div>
-                <h2 class="text-base font-bold text-slate-900">GeoJSON / JSON Layers</h2>
-                <p id="drawerStatusText" class="text-xs text-slate-500">Add a link or upload a file from your phone</p>
+                <h2 class="text-base font-bold text-slate-900">Kerala Ward GIS Map</h2>
+                <p id="drawerStatusText" class="text-xs text-slate-500">Search panchayat, download JSON & upload to map</p>
             </div>
             <button id="closeDrawerBtn" class="p-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-95">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -161,46 +161,72 @@
             </button>
         </div>
 
-        <!-- Add JSON Link Form & Upload -->
-        <div class="p-4 bg-slate-50 border-b border-slate-200/80 space-y-2.5">
-            <div class="flex flex-col sm:flex-row gap-2">
-                <input id="layerNameInput" type="text" placeholder="Layer name (optional)" class="sm:w-1/3 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1a73e8] select-text">
-                <input id="layerUrlInput" type="url" placeholder="Paste GitHub or JSON/GeoJSON URL..." class="flex-1 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1a73e8] select-text">
-            </div>
-            <div class="flex gap-2">
-                <button id="addAndLoadBtn" class="flex-1 bg-[#1a73e8] hover:bg-blue-700 text-white text-sm font-semibold py-2.5 rounded-xl shadow-sm active:scale-[0.98] transition flex items-center justify-center gap-1.5">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    Add & Load
-                </button>
-                <label class="px-4 py-2.5 bg-white border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl cursor-pointer hover:bg-slate-100 active:scale-[0.98] transition flex items-center justify-center gap-1.5 shrink-0">
-                    <svg class="w-4 h-4 text-[#1a73e8]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
-                    </svg>
-                    Upload File
-                    <input id="localFileInput" type="file" accept=".json,.geojson" class="hidden">
-                </label>
-            </div>
-        </div>
-
-        <!-- Search Saved Links -->
-        <div class="px-4 pt-3 pb-2 border-b border-slate-100">
-            <div class="relative">
-                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/>
+        <!-- Prominent Upload Downloaded JSON / GeoJSON Button -->
+        <div class="px-4 pt-3 pb-2 bg-blue-50/70 border-b border-blue-100">
+            <label class="w-full bg-[#1a73e8] hover:bg-blue-700 text-white text-sm font-semibold py-3 px-4 rounded-2xl shadow-md cursor-pointer active:scale-[0.98] transition flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
                 </svg>
-                <input id="searchInput" type="text" placeholder="Search saved layers by name or URL..." class="w-full pl-10 pr-8 py-2 bg-slate-100 border border-transparent focus:border-[#1a73e8] focus:bg-white rounded-xl text-sm focus:outline-none transition select-text">
-                <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 p-1">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
+                Upload Downloaded JSON / GeoJSON
+                <input id="localFileInput" type="file" accept=".json,.geojson" multiple class="hidden">
+            </label>
+            <div id="downloadGuideBanner" class="hidden mt-2 text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                <span id="downloadGuideText">File downloaded! Now tap 'Upload JSON' above to load it on the map.</span>
+                <button id="dismissGuideBtn" class="text-emerald-600 font-bold px-1">&times;</button>
             </div>
         </div>
 
-        <!-- Scrollable Saved Links List -->
-        <div id="savedLayersList" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-2.5"></div>
+        <!-- Drawer Tabs -->
+        <div class="flex border-b border-slate-200 bg-white px-4 pt-2 gap-2">
+            <button id="tabSearchBtn" class="flex-1 pb-2.5 text-sm font-bold text-[#1a73e8] border-b-2 border-[#1a73e8] transition">
+                Panchayat Search
+            </button>
+            <button id="tabLayersBtn" class="flex-1 pb-2.5 text-sm font-semibold text-slate-500 border-b-2 border-transparent hover:text-slate-800 transition flex items-center justify-center gap-1.5">
+                Active Layers
+                <span id="tabLayerCount" class="hidden bg-blue-100 text-[#1a73e8] text-[11px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+            </button>
+        </div>
+
+        <!-- Tab 1: Panchayat Search -->
+        <div id="tabSearchPanel" class="flex-1 flex flex-col min-h-0">
+            <div class="p-3.5 border-b border-slate-100 space-y-2">
+                <div class="relative">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/>
+                    </svg>
+                    <input id="panchayatSearchInput" type="text" placeholder="Search panchayat name..." class="w-full pl-10 pr-8 py-2.5 bg-slate-100 border border-transparent focus:border-[#1a73e8] focus:bg-white rounded-xl text-sm focus:outline-none transition select-text">
+                    <button id="clearPanchayatSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 p-1">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-slate-500 px-1">
+                    <span id="panchayatCountText">Loading urls.txt...</span>
+                    <div class="flex items-center gap-3">
+                        <button id="togglePasteUrlsBtn" class="text-[#1a73e8] font-semibold hover:underline">Paste urls.txt</button>
+                        <label class="text-[#1a73e8] font-semibold hover:underline cursor-pointer">
+                            Upload urls.txt
+                            <input id="uploadUrlsTxtInput" type="file" accept=".txt" class="hidden">
+                        </label>
+                    </div>
+                </div>
+                <!-- Subtle Paste Fallback Box -->
+                <div id="pasteUrlsBox" class="hidden pt-1 space-y-2">
+                    <textarea id="pasteUrlsTextarea" rows="3" placeholder="Paste urls.txt content here (one URL or Name | URL per line)..." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#1a73e8] select-text"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button id="cancelPasteUrlsBtn" class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 rounded-lg">Cancel</button>
+                        <button id="applyPasteUrlsBtn" class="px-3 py-1.5 text-xs font-semibold text-white bg-[#1a73e8] rounded-lg">Load List</button>
+                    </div>
+                </div>
+            </div>
+            <div id="panchayatList" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-2"></div>
+        </div>
+
+        <!-- Tab 2: Active Layers -->
+        <div id="tabLayersPanel" class="hidden flex-1 flex flex-col min-h-0">
+            <div id="activeLayersList" class="flex-1 overflow-y-auto custom-scroll p-4 space-y-2.5"></div>
+        </div>
     </div>
 
     <!-- Loading Overlay -->
@@ -219,12 +245,13 @@
 
     <script>
         (function() {
-            const STORAGE_KEY = 'ward_gis_saved_layers_v1';
+            const URLS_TXT_RAW = 'https://raw.githubusercontent.com/muralipaladan/ward_drawing/main/urls.txt';
+            const URLS_TXT_CDN = 'https://cdn.jsdelivr.net/gh/muralipaladan/ward_drawing@main/urls.txt';
             const LAYER_COLORS = ['#1a73e8', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4f46e5'];
 
             // State
-            let savedLinks = []; // { id, name, url, color, isLocal? }
-            let activeLayers = new Map(); // id -> { leafletLayer, visible, featureCount }
+            let panchayatEntries = []; // { name, url, rawUrl }
+            let loadedLayers = []; // { id, name, color, leafletLayer, visible, featureCount }
             let isHybridMode = false;
             let gpsWatchId = null;
             let gpsMarker = null;
@@ -256,13 +283,26 @@
             const gpsCoordsText = document.getElementById('gpsCoordsText');
             const gpsAccText = document.getElementById('gpsAccText');
             const stopGpsBtn = document.getElementById('stopGpsBtn');
-            const layerNameInput = document.getElementById('layerNameInput');
-            const layerUrlInput = document.getElementById('layerUrlInput');
-            const addAndLoadBtn = document.getElementById('addAndLoadBtn');
             const localFileInput = document.getElementById('localFileInput');
-            const searchInput = document.getElementById('searchInput');
-            const clearSearchBtn = document.getElementById('clearSearchBtn');
-            const savedLayersList = document.getElementById('savedLayersList');
+            const downloadGuideBanner = document.getElementById('downloadGuideBanner');
+            const downloadGuideText = document.getElementById('downloadGuideText');
+            const dismissGuideBtn = document.getElementById('dismissGuideBtn');
+            const tabSearchBtn = document.getElementById('tabSearchBtn');
+            const tabLayersBtn = document.getElementById('tabLayersBtn');
+            const tabLayerCount = document.getElementById('tabLayerCount');
+            const tabSearchPanel = document.getElementById('tabSearchPanel');
+            const tabLayersPanel = document.getElementById('tabLayersPanel');
+            const panchayatSearchInput = document.getElementById('panchayatSearchInput');
+            const clearPanchayatSearchBtn = document.getElementById('clearPanchayatSearchBtn');
+            const panchayatCountText = document.getElementById('panchayatCountText');
+            const panchayatList = document.getElementById('panchayatList');
+            const togglePasteUrlsBtn = document.getElementById('togglePasteUrlsBtn');
+            const pasteUrlsBox = document.getElementById('pasteUrlsBox');
+            const pasteUrlsTextarea = document.getElementById('pasteUrlsTextarea');
+            const cancelPasteUrlsBtn = document.getElementById('cancelPasteUrlsBtn');
+            const applyPasteUrlsBtn = document.getElementById('applyPasteUrlsBtn');
+            const uploadUrlsTxtInput = document.getElementById('uploadUrlsTxtInput');
+            const activeLayersList = document.getElementById('activeLayersList');
             const loadingOverlay = document.getElementById('loadingOverlay');
             const loadingText = document.getElementById('loadingText');
 
@@ -297,9 +337,10 @@
             }
 
             function getNextColor() {
-                return LAYER_COLORS[savedLinks.length % LAYER_COLORS.length];
+                return LAYER_COLORS[loadedLayers.length % LAYER_COLORS.length];
             }
 
+            function extractNameFromUrl(url) {
             function extractNameFromUrl(url) {
                 try {
                     const clean = url.split('?')[0].split('#')[0];
@@ -310,73 +351,183 @@
                 }
             }
 
-            // LocalStorage Persistence
-            function loadSavedLinks() {
-                try {
-                    const raw = localStorage.getItem(STORAGE_KEY);
-                    if (raw) savedLinks = JSON.parse(raw);
-                } catch {
-                    savedLinks = [];
-                }
-            }
-
-            function persistSavedLinks() {
-                try {
-                    const toStore = savedLinks.filter(item => !item.isLocal);
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(toStore));
-                } catch {
-                    showToast('Could not save to localStorage', 'error');
-                }
-            }
-
-            // GitHub URL Normalization
-            function normalizeGitHubUrls(url) {
+            function toRawGitHubUrl(url) {
                 const trimmed = url.trim();
                 const blobRegex = /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i;
-                const rawRegex = /^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i;
-
-                let match = trimmed.match(blobRegex);
+                const match = trimmed.match(blobRegex);
                 if (match) {
                     const [, user, repo, branch, path] = match;
-                    return {
-                        rawUrl: `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`,
-                        cdnUrl: `https://cdn.jsdelivr.net/gh/${user}/${repo}@${branch}/${path}`
-                    };
+                    return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`;
                 }
-                match = trimmed.match(rawRegex);
-                if (match) {
-                    const [, user, repo, branch, path] = match;
-                    return {
-                        rawUrl: trimmed,
-                        cdnUrl: `https://cdn.jsdelivr.net/gh/${user}/${repo}@${branch}/${path}`
-                    };
-                }
-                return { rawUrl: trimmed, cdnUrl: null };
+                return trimmed;
             }
 
-            // Multi-Stage Fetch Helper (Direct -> jsDelivr -> allorigins -> corsproxy)
-            async function fetchWithFallback(url) {
-                const { rawUrl, cdnUrl } = normalizeGitHubUrls(url);
-                const strategies = [{ name: 'Direct', target: rawUrl }];
-                if (cdnUrl) strategies.push({ name: 'jsDelivr', target: cdnUrl });
-                strategies.push(
-                    { name: 'AllOrigins', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}` },
-                    { name: 'CORSProxy', target: `https://corsproxy.io/?${encodeURIComponent(rawUrl)}` }
-                );
+            // Tab Switching
+            function switchTab(tab) {
+                const isSearch = tab === 'search';
+                tabSearchPanel.classList.toggle('hidden', !isSearch);
+                tabLayersPanel.classList.toggle('hidden', isSearch);
 
-                let lastError = null;
+                tabSearchBtn.classList.toggle('text-[#1a73e8]', isSearch);
+                tabSearchBtn.classList.toggle('border-[#1a73e8]', isSearch);
+                tabSearchBtn.classList.toggle('font-bold', isSearch);
+                tabSearchBtn.classList.toggle('text-slate-500', !isSearch);
+                tabSearchBtn.classList.toggle('border-transparent', !isSearch);
+                tabSearchBtn.classList.toggle('font-semibold', !isSearch);
+
+                tabLayersBtn.classList.toggle('text-[#1a73e8]', !isSearch);
+                tabLayersBtn.classList.toggle('border-[#1a73e8]', !isSearch);
+                tabLayersBtn.classList.toggle('font-bold', !isSearch);
+                tabLayersBtn.classList.toggle('text-slate-500', isSearch);
+                tabLayersBtn.classList.toggle('border-transparent', isSearch);
+                tabLayersBtn.classList.toggle('font-semibold', isSearch);
+            }
+            tabSearchBtn.addEventListener('click', () => switchTab('search'));
+            tabLayersBtn.addEventListener('click', () => switchTab('layers'));
+
+            // Parse urls.txt lines
+            function parseUrlsTxt(text) {
+                const lines = text.split(/\r?\n/);
+                const results = [];
+                const seen = new Set();
+
+                for (const rawLine of lines) {
+                    const line = rawLine.trim();
+                    if (!line || line.startsWith('#')) continue;
+
+                    let name = '';
+                    let url = '';
+
+                    if (line.includes('|')) {
+                        const parts = line.split('|');
+                        name = parts[0].trim();
+                        url = parts.slice(1).join('|').trim();
+                    } else if (line.includes(':') && /https?:\/\//i.test(line)) {
+                        const idx = line.search(/https?:\/\//i);
+                        name = line.slice(0, idx).replace(/[:,-]+$/, '').trim();
+                        url = line.slice(idx).trim();
+                    } else {
+                        const urlMatch = line.match(/https?:\/\/\S+/i);
+                        if (urlMatch) {
+                            url = urlMatch[0].trim();
+                            name = line.replace(url, '').replace(/[:|,-]+/g, ' ').trim();
+                        }
+                    }
+
+                    if (!url || !/^https?:\/\//i.test(url)) continue;
+                    const rawUrl = toRawGitHubUrl(url);
+                    if (seen.has(rawUrl)) continue;
+                    seen.add(rawUrl);
+
+                    if (!name) name = extractNameFromUrl(rawUrl);
+                    results.push({ name, url, rawUrl });
+                }
+
+                return results;
+            }
+
+            // Fetch urls.txt with jsDelivr / allorigins fallback
+            async function fetchUrlsTxt() {
+                panchayatCountText.textContent = 'Loading urls.txt...';
+                const strategies = [
+                    { name: 'GitHub Raw', url: URLS_TXT_RAW },
+                    { name: 'jsDelivr CDN', url: URLS_TXT_CDN },
+                    { name: 'AllOrigins', url: `https://api.allorigins.win/raw?url=${encodeURIComponent(URLS_TXT_RAW)}` }
+                ];
+
                 for (const s of strategies) {
                     try {
-                        const res = await fetch(s.target, { cache: 'no-cache' });
-                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        const res = await fetch(s.url, { cache: 'no-cache' });
+                        if (!res.ok) continue;
                         const text = await res.text();
-                        if (!text.trim()) throw new Error('Empty response');
-                        return { text, source: s.name };
-                    } catch (err) {
-                        lastError = err;
+                        const parsed = parseUrlsTxt(text);
+                        if (parsed.length > 0) {
+                            panchayatEntries = parsed;
+                            panchayatCountText.textContent = `${parsed.length} panchayats loaded (${s.name})`;
+                            renderPanchayatList();
+                            return;
+                        }
+                    } catch {
+                        // Try next fallback
                     }
                 }
-                throw lastError || new Error('Network / CORS error');
+
+                panchayatCountText.textContent = 'Auto-fetch blocked. Use Paste/Upload urls.txt';
+                renderPanchayatList();
+            }
+
+            // CORS-Proof Download JSON Handler
+            async function downloadPanchayatJson(entry) {
+                const rawUrl = entry.rawUrl;
+                const safeFileName = (entry.name.replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '') || 'ward_layer') + '.json';
+
+                try {
+                    setLoading(true, `Downloading ${entry.name}...`);
+                    const res = await fetch(rawUrl, { cache: 'no-cache' });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const blob = await res.blob();
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = blobUrl;
+                    a.download = safeFileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+                } catch {
+                    // CORS / cross-origin fallback: native browser download/open
+                    const a = document.createElement('a');
+                    a.href = rawUrl;
+                    a.target = '_blank';
+                    a.rel = 'noopener noreferrer';
+                    a.download = safeFileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                } finally {
+                    setLoading(false);
+                    downloadGuideText.textContent = `"${entry.name}" download triggered! Now tap 'Upload Downloaded JSON / GeoJSON' above to load it on the map.`;
+                    downloadGuideBanner.classList.remove('hidden');
+                    showToast(`Downloading ${entry.name}...`, 'success');
+                }
+            }
+
+            // Render Panchayat Search List
+            function renderPanchayatList() {
+                const q = panchayatSearchInput.value.trim().toLowerCase();
+                const filtered = panchayatEntries.filter(entry =>
+                    entry.name.toLowerCase().includes(q) || entry.rawUrl.toLowerCase().includes(q)
+                );
+
+                panchayatList.innerHTML = '';
+
+                if (filtered.length === 0) {
+                    panchayatList.innerHTML = `
+                        <div class="text-center py-8 px-4 text-slate-400">
+                            <div class="text-sm font-semibold text-slate-600">${panchayatEntries.length === 0 ? 'No panchayat list loaded' : 'No matching panchayats'}</div>
+                            <div class="text-xs mt-1">${panchayatEntries.length === 0 ? 'Use "Paste urls.txt" or "Upload urls.txt" above.' : 'Try a different search keyword.'}</div>
+                        </div>`;
+                    return;
+                }
+
+                filtered.forEach(entry => {
+                    const row = document.createElement('div');
+                    row.className = 'p-3 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-2.5 shadow-sm';
+                    row.innerHTML = `
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(entry.name)}</div>
+                            <div class="text-[11px] text-slate-400 truncate">${escapeHtml(entry.rawUrl)}</div>
+                        </div>
+                        <button class="download-btn shrink-0 bg-blue-50 hover:bg-blue-100 text-[#1a73e8] border border-blue-200 text-xs font-bold px-3 py-2 rounded-xl active:scale-95 transition flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                            Download JSON
+                        </button>
+                    `;
+                    row.querySelector('.download-btn').addEventListener('click', () => downloadPanchayatJson(entry));
+                    panchayatList.appendChild(row);
+                });
             }
 
             // Smart GeoJSON / JSON Normalizer
@@ -521,134 +672,134 @@
                     return;
                 }
 
-                setLoading(true, `Loading ${item.name}...`);
-                drawerStatusText.textContent = `Fetching ${item.name}...`;
-                try {
-                    const { text, source } = await fetchWithFallback(item.url);
-                    const json = JSON.parse(text);
-                    const count = renderGeoJsonLayer(item, json, true);
-                    drawerStatusText.textContent = `Loaded "${item.name}" (${count} features via ${source})`;
-                    showToast(`Loaded ${item.name} (${count} features)`, 'success');
-                } catch (err) {
-                    const msg = `Failed to load "${item.name}": ${err.message}`;
-                    drawerStatusText.textContent = msg;
-                    showToast(msg, 'error');
-                } finally {
-                    setLoading(false);
+            // Render GeoJSON onto Map (100% local, zero CORS)
+            function addGeoJsonLayer(name, rawJson, shouldFitBounds = true) {
+                const normalized = normalizeToGeoJson(rawJson);
+                if (!normalized || !normalized.features.length) {
+                    throw new Error('No valid GeoJSON features found');
                 }
+
+                const color = getNextColor();
+                const leafletLayer = L.geoJSON(normalized, {
+                    style: {
+                        color,
+                        weight: 2.5,
+                        opacity: 0.95,
+                        fillColor: color,
+                        fillOpacity: 0.18
+                    },
+                    pointToLayer: (feature, latlng) => L.circleMarker(latlng, {
+                        radius: 7,
+                        fillColor: color,
+                        color: '#ffffff',
+                        weight: 2,
+                        fillOpacity: 0.92
+                    }),
+                    onEachFeature: (feature, layer) => {
+                        layer.bindPopup(buildPopup(feature.properties, name));
+                    }
+                }).addTo(map);
+
+                const layerObj = {
+                    id: `layer_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    name,
+                    color,
+                    leafletLayer,
+                    visible: true,
+                    featureCount: normalized.features.length
+                };
+                loadedLayers.unshift(layerObj);
+
+                if (shouldFitBounds) {
+                    try {
+                        const bounds = leafletLayer.getBounds();
+                        if (bounds.isValid()) map.fitBounds(bounds, { padding: [45, 45] });
+                    } catch {}
+                }
+
+                updateHeaderBadge();
+                renderActiveLayersList();
+                return layerObj.featureCount;
             }
 
             function updateHeaderBadge() {
-                const visibleCount = Array.from(activeLayers.values()).filter(l => l.visible).length;
+                const visibleCount = loadedLayers.filter(l => l.visible).length;
                 layerCountBadge.textContent = visibleCount;
                 layerCountBadge.classList.toggle('hidden', visibleCount === 0);
+                tabLayerCount.textContent = loadedLayers.length;
+                tabLayerCount.classList.toggle('hidden', loadedLayers.length === 0);
             }
 
-            // Render Saved Links List inside Drawer
-            function renderSavedList() {
-                const q = searchInput.value.trim().toLowerCase();
-                const filtered = savedLinks.filter(item =>
-                    item.name.toLowerCase().includes(q) ||
-                    (item.url && item.url.toLowerCase().includes(q))
-                );
+            // Render Active Layers List inside Drawer
+            function renderActiveLayersList() {
+                activeLayersList.innerHTML = '';
 
-                savedLayersList.innerHTML = '';
-
-                if (filtered.length === 0) {
-                    savedLayersList.innerHTML = `
+                if (loadedLayers.length === 0) {
+                    activeLayersList.innerHTML = `
                         <div class="text-center py-10 px-4 text-slate-400">
                             <svg class="w-10 h-10 mx-auto mb-2 opacity-60" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
                             </svg>
-                            <div class="text-sm font-semibold text-slate-600">${savedLinks.length === 0 ? 'No layers saved yet' : 'No matching layers'}</div>
-                            <div class="text-xs mt-1">${savedLinks.length === 0 ? 'Paste a JSON/GeoJSON link above and tap Add & Load.' : 'Try a different search keyword.'}</div>
+                            <div class="text-sm font-semibold text-slate-600">No active layers yet</div>
+                            <div class="text-xs mt-1">Download a panchayat JSON file and upload it using the blue button above.</div>
                         </div>`;
                     return;
                 }
 
-                filtered.forEach(item => {
-                    const active = activeLayers.get(item.id);
-                    const isVisible = active ? active.visible : false;
-
+                loadedLayers.forEach(item => {
                     const card = document.createElement('div');
-                    card.className = `p-3 rounded-2xl border transition ${isVisible ? 'bg-blue-50/70 border-blue-200' : 'bg-white border-slate-200'}`;
+                    card.className = `p-3 rounded-2xl border transition ${item.visible ? 'bg-blue-50/70 border-blue-200' : 'bg-white border-slate-200'}`;
                     card.innerHTML = `
                         <div class="flex items-start gap-3">
-                            <input type="checkbox" ${isVisible ? 'checked' : ''} class="layer-toggle mt-1 w-4.5 h-4.5 rounded text-[#1a73e8] focus:ring-[#1a73e8] cursor-pointer shrink-0">
+                            <input type="checkbox" ${item.visible ? 'checked' : ''} class="layer-toggle mt-1 w-4.5 h-4.5 rounded text-[#1a73e8] focus:ring-[#1a73e8] cursor-pointer shrink-0">
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-2">
                                     <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${item.color}"></span>
                                     <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
                                 </div>
-                                <div class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(item.isLocal ? 'Local uploaded file' : item.url)}</div>
-                                ${active ? `<div class="text-[11px] font-medium text-[#1a73e8] mt-1">${active.featureCount} feature${active.featureCount === 1 ? '' : 's'} loaded</div>` : ''}
+                                <div class="text-[11px] font-medium text-[#1a73e8] mt-1">${item.featureCount} feature${item.featureCount === 1 ? '' : 's'} loaded</div>
                             </div>
                         </div>
                         <div class="flex items-center justify-end gap-1.5 mt-2.5 pt-2 border-t border-slate-200/60">
-                            <button class="zoom-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-95">Zoom</button>
-                            ${!item.isLocal ? `<button class="reload-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-95">Reload</button>` : ''}
-                            <button class="delete-btn px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 active:scale-95">Delete</button>
+                            <button class="zoom-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 active:scale-95">Zoom</button>
+                            <button class="delete-btn px-3 py-1.5 text-xs font-semibold rounded-lg bg-rose-50 border border-rose-200 text-rose-600 hover:bg-rose-100 active:scale-95">Remove</button>
                         </div>
                     `;
 
-                    // Toggle Visibility (loads if not loaded yet)
+                    // Toggle Visibility
                     card.querySelector('.layer-toggle').addEventListener('change', (e) => {
-                        if (e.target.checked) {
-                            if (active) {
-                                active.leafletLayer.addTo(map);
-                                active.visible = true;
-                                updateHeaderBadge();
-                                renderSavedList();
-                            } else {
-                                loadLayerById(item, false);
-                            }
-                        } else if (active) {
-                            map.removeLayer(active.leafletLayer);
-                            active.visible = false;
-                            updateHeaderBadge();
-                            renderSavedList();
-                        }
+                        item.visible = e.target.checked;
+                        if (item.visible) item.leafletLayer.addTo(map);
+                        else map.removeLayer(item.leafletLayer);
+                        updateHeaderBadge();
+                        renderActiveLayersList();
                     });
 
                     // Zoom to Layer
                     card.querySelector('.zoom-btn').addEventListener('click', () => {
-                        if (active) {
-                            if (!active.visible) {
-                                active.leafletLayer.addTo(map);
-                                active.visible = true;
-                                updateHeaderBadge();
-                                renderSavedList();
-                            }
-                            try {
-                                const b = active.leafletLayer.getBounds();
-                                if (b.isValid()) map.fitBounds(b, { padding: [45, 45] });
-                            } catch {}
-                            closeDrawer();
-                        } else {
-                            loadLayerById(item, false).then(() => closeDrawer());
+                        if (!item.visible) {
+                            item.visible = true;
+                            item.leafletLayer.addTo(map);
+                            updateHeaderBadge();
+                            renderActiveLayersList();
                         }
+                        try {
+                            const b = item.leafletLayer.getBounds();
+                            if (b.isValid()) map.fitBounds(b, { padding: [45, 45] });
+                        } catch {}
+                        closeDrawer();
                     });
 
-                    // Reload URL
-                    const reloadBtn = card.querySelector('.reload-btn');
-                    if (reloadBtn) {
-                        reloadBtn.addEventListener('click', () => loadLayerById(item, true));
-                    }
-
-                    // Delete Layer
+                    // Remove Layer
                     card.querySelector('.delete-btn').addEventListener('click', () => {
-                        if (active && map.hasLayer(active.leafletLayer)) {
-                            map.removeLayer(active.leafletLayer);
-                        }
-                        activeLayers.delete(item.id);
-                        savedLinks = savedLinks.filter(l => l.id !== item.id);
-                        persistSavedLinks();
+                        if (map.hasLayer(item.leafletLayer)) map.removeLayer(item.leafletLayer);
+                        loadedLayers = loadedLayers.filter(l => l.id !== item.id);
                         updateHeaderBadge();
-                        renderSavedList();
-                        showToast(`Deleted "${item.name}"`, 'info');
+                        renderActiveLayersList();
+                        showToast(`Removed "${item.name}"`, 'info');
                     });
 
-                    savedLayersList.appendChild(card);
+                    activeLayersList.appendChild(card);
                 });
             }
 
@@ -672,88 +823,88 @@
                     map.removeLayer(googleRoad);
                     googleHybrid.addTo(map);
                     baseMapLabel.textContent = 'Road';
-                    showToast('Switched to Google Hybrid', 'info');
-                } else {
-                    map.removeLayer(googleHybrid);
-                    googleRoad.addTo(map);
-                    baseMapLabel.textContent = 'Hybrid';
-                    showToast('Switched to Google Road', 'info');
-                }
+            // Local Multi-File Upload (.json, .geojson)
+            localFileInput.addEventListener('change', (e) => {
+                const files = Array.from(e.target.files || []);
+                if (files.length === 0) return;
+
+                let loadedCount = 0;
+                files.forEach((file) => {
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        try {
+                            const json = JSON.parse(evt.target.result);
+                            const name = file.name.replace(/\.(geo)?json$/i, '').replace(/[_-]+/g, ' ').trim() || 'Ward Layer';
+                            const count = addGeoJsonLayer(name, json, loadedCount === files.length - 1);
+                            loadedCount++;
+                            drawerStatusText.textContent = `Loaded "${name}" (${count} features)`;
+                            showToast(`Loaded ${name} (${count} features)`, 'success');
+                            downloadGuideBanner.classList.add('hidden');
+                            switchTab('layers');
+                        } catch (err) {
+                            showToast(`Invalid JSON (${file.name}): ${err.message}`, 'error');
+                        }
+                    };
+                    reader.readAsText(file);
+                });
+                e.target.value = '';
             });
 
-            // Add & Load JSON/GeoJSON Link
-            addAndLoadBtn.addEventListener('click', async () => {
-                const rawInputUrl = layerUrlInput.value.trim();
-                if (!rawInputUrl || !/^https?:\/\//i.test(rawInputUrl)) {
-                    showToast('Please enter a valid http/https JSON URL', 'error');
+            // Dismiss Download Guide Banner
+            dismissGuideBtn.addEventListener('click', () => {
+                downloadGuideBanner.classList.add('hidden');
+            });
+
+            // Panchayat Search Input
+            panchayatSearchInput.addEventListener('input', () => {
+                clearPanchayatSearchBtn.classList.toggle('hidden', !panchayatSearchInput.value);
+                renderPanchayatList();
+            });
+            clearPanchayatSearchBtn.addEventListener('click', () => {
+                panchayatSearchInput.value = '';
+                clearPanchayatSearchBtn.classList.add('hidden');
+                renderPanchayatList();
+                panchayatSearchInput.focus();
+            });
+
+            // Paste urls.txt fallback
+            togglePasteUrlsBtn.addEventListener('click', () => {
+                pasteUrlsBox.classList.toggle('hidden');
+            });
+            cancelPasteUrlsBtn.addEventListener('click', () => {
+                pasteUrlsBox.classList.add('hidden');
+            });
+            applyPasteUrlsBtn.addEventListener('click', () => {
+                const parsed = parseUrlsTxt(pasteUrlsTextarea.value);
+                if (parsed.length === 0) {
+                    showToast('No valid URLs found in pasted text', 'error');
                     return;
                 }
-
-                const { rawUrl } = normalizeGitHubUrls(rawInputUrl);
-                const customName = layerNameInput.value.trim();
-                const name = customName || extractNameFromUrl(rawUrl);
-
-                // Check if URL already exists
-                let item = savedLinks.find(l => l.url === rawUrl);
-                if (!item) {
-                    item = {
-                        id: `layer_${Date.now()}`,
-                        name,
-                        url: rawUrl,
-                        color: getNextColor(),
-                        isLocal: false
-                    };
-                    savedLinks.unshift(item);
-                    persistSavedLinks();
-                } else if (customName) {
-                    item.name = customName;
-                    persistSavedLinks();
-                }
-
-                layerNameInput.value = '';
-                layerUrlInput.value = '';
-                renderSavedList();
-                await loadLayerById(item, true);
+                panchayatEntries = parsed;
+                panchayatCountText.textContent = `${parsed.length} panchayats loaded (Pasted)`;
+                pasteUrlsBox.classList.add('hidden');
+                renderPanchayatList();
+                showToast(`Loaded ${parsed.length} panchayats`, 'success');
             });
 
-            // Local File Upload (.json, .geojson)
-            localFileInput.addEventListener('change', (e) => {
+            // Upload local urls.txt fallback
+            uploadUrlsTxtInput.addEventListener('change', (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
                 const reader = new FileReader();
                 reader.onload = (evt) => {
-                    try {
-                        const json = JSON.parse(evt.target.result);
-                        const item = {
-                            id: `local_${Date.now()}`,
-                            name: file.name.replace(/\.(geo)?json$/i, ''),
-                            url: '',
-                            color: getNextColor(),
-                            isLocal: true
-                        };
-                        savedLinks.unshift(item);
-                        const count = renderGeoJsonLayer(item, json, true);
-                        drawerStatusText.textContent = `Loaded local file "${item.name}" (${count} features)`;
-                        showToast(`Loaded ${item.name} (${count} features)`, 'success');
-                        closeDrawer();
-                    } catch (err) {
-                        showToast(`Invalid JSON file: ${err.message}`, 'error');
+                    const parsed = parseUrlsTxt(evt.target.result);
+                    if (parsed.length === 0) {
+                        showToast('No valid URLs found in urls.txt', 'error');
+                        return;
                     }
+                    panchayatEntries = parsed;
+                    panchayatCountText.textContent = `${parsed.length} panchayats loaded (Local urls.txt)`;
+                    renderPanchayatList();
+                    showToast(`Loaded ${parsed.length} panchayats`, 'success');
                 };
                 reader.readAsText(file);
                 e.target.value = '';
-            });
-
-            // Search Saved Links
-            searchInput.addEventListener('input', () => {
-                clearSearchBtn.classList.toggle('hidden', !searchInput.value);
-                renderSavedList();
-            });
-            clearSearchBtn.addEventListener('click', () => {
-                searchInput.value = '';
-                clearSearchBtn.classList.add('hidden');
-                renderSavedList();
-                searchInput.focus();
             });
 
             // Disable GPS auto-follow if user drags the map
@@ -854,8 +1005,8 @@
             stopGpsBtn.addEventListener('click', stopGps);
 
             // Init
-            loadSavedLinks();
-            renderSavedList();
+            renderActiveLayersList();
+            fetchUrlsTxt();
         })();
     </script>
 </body>
