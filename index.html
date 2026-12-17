@@ -4,18 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Ward Map & Live GPS Viewer</title>
-    
+
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
-    
+
     <!-- Inter Font -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <!-- Leaflet CSS CDN -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-    
+
     <style>
-        /* Ensure full viewport height on mobile devices including dynamic browser bars */
+        /* Full viewport height on mobile devices including dynamic browser bars */
         html, body {
             margin: 0;
             padding: 0;
@@ -75,7 +75,7 @@
             }
         }
 
-        /* Custom scrollbar for the drawer list */
+        /* Custom scrollbar for the drawer list and debug log */
         .custom-scroll::-webkit-scrollbar {
             width: 5px;
         }
@@ -96,7 +96,7 @@
         .leaflet-popup-content {
             margin: 12px 14px;
             font-family: 'Inter', sans-serif;
-            max-height: 220px;
+            max-height: 240px;
             overflow-y: auto;
         }
     </style>
@@ -152,7 +152,7 @@
             </svg>
         </button>
 
-        <!-- Live GPS Locate / Follow Me Button -->
+        <!-- Live GPS Locate / Recenter Button -->
         <button id="gpsBtn" title="Locate / Follow Me (Live GPS)" class="bg-[#1a73e8] text-white p-3.5 rounded-2xl shadow-xl border border-blue-500 active:scale-95 transition-all">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="3"/>
@@ -180,9 +180,9 @@
         </div>
     </div>
 
-    <!-- Searchable File Drawer / Modal -->
+    <!-- Searchable File Drawer / Bottom Sheet -->
     <div id="drawerBackdrop" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-[1100] transition-opacity"></div>
-    <div id="drawerPanel" class="fixed inset-x-0 bottom-0 z-[1101] bg-white rounded-t-3xl shadow-2xl transform translate-y-full transition-transform duration-300 ease-out flex flex-col max-h-[85dvh]">
+    <div id="drawerPanel" class="fixed inset-x-0 bottom-0 z-[1101] bg-white rounded-t-3xl shadow-2xl transform translate-y-full transition-transform duration-300 ease-out flex flex-col max-h-[86dvh]">
         <!-- Drawer Handle -->
         <div class="flex justify-center pt-2.5 pb-1">
             <div class="w-12 h-1.5 bg-slate-300 rounded-full"></div>
@@ -214,7 +214,7 @@
                 <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/>
                 </svg>
-                <input id="searchInput" type="text" placeholder="Type ward name to search..." class="w-full pl-10 pr-9 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1a73e8]">
+                <input id="searchInput" type="text" placeholder="Type ward name or URL to search..." class="w-full pl-10 pr-9 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1a73e8]">
                 <button id="clearSearchBtn" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 p-1">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -222,20 +222,35 @@
                 </button>
             </div>
 
-            <div class="flex items-center justify-between text-xs px-1">
+            <div class="flex items-center justify-between text-xs px-1 gap-2 flex-wrap">
                 <label class="flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
                     <input type="checkbox" id="multiLayerToggle" checked class="w-4 h-4 rounded text-[#1a73e8] focus:ring-[#1a73e8]">
-                    <span>Keep multiple layers loaded</span>
+                    <span>Keep multiple layers</span>
                 </label>
-                <button id="toggleFallbackBtn" class="text-[#1a73e8] font-semibold hover:underline">
-                    Upload / Paste
-                </button>
+                <div class="flex items-center gap-3">
+                    <button id="toggleDebugBtn" class="text-slate-600 font-semibold hover:underline flex items-center gap-1">
+                        <span>Debug Log</span>
+                        <span id="debugCountBadge" class="bg-slate-200 text-slate-700 text-[10px] px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
+                    <button id="toggleFallbackBtn" class="text-[#1a73e8] font-semibold hover:underline">
+                        Upload / Paste
+                    </button>
+                </div>
             </div>
 
-            // Fallback Upload / Paste Box
+            <!-- Expandable Debug Log Panel -->
+            <div id="debugPanel" class="hidden bg-slate-900 text-slate-100 p-2.5 rounded-xl border border-slate-700 space-y-1.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Fetch & Parser Log</span>
+                    <button id="clearDebugBtn" class="text-[10px] text-slate-400 hover:text-white underline">Clear</button>
+                </div>
+                <div id="debugLogList" class="max-h-32 overflow-y-auto custom-scroll font-mono text-[10px] leading-relaxed space-y-1"></div>
+            </div>
+
+            <!-- Manual Fallback Upload / Paste Box -->
             <div id="fallbackBox" class="hidden bg-white p-3 rounded-xl border border-slate-200 space-y-2">
                 <div class="text-xs font-semibold text-slate-700">Manual Fallback (CORS / Offline)</div>
-                <textarea id="pasteUrlsInput" rows="2" placeholder="Paste GitHub URLs, urls.txt link, or raw GeoJSON..." class="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1a73e8]"></textarea>
+                <textarea id="pasteUrlsInput" rows="3" placeholder="Paste urls.txt content, GitHub URL, or raw GeoJSON..." class="w-full text-xs p-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1a73e8] select-text"></textarea>
                 <div class="flex gap-2">
                     <button id="applyPastedUrlsBtn" class="flex-1 bg-[#1a73e8] text-white text-xs font-semibold py-2 rounded-lg active:scale-95">Load Pasted Data</button>
                     <label class="flex-1 bg-slate-100 text-slate-700 text-xs font-semibold py-2 rounded-lg text-center cursor-pointer active:scale-95 border border-slate-200">
@@ -250,7 +265,7 @@
         <div class="flex-1 overflow-y-auto custom-scroll p-3 space-y-3">
             <!-- Active Loaded Layers Section -->
             <div id="activeLayersSection" class="hidden space-y-1.5">
-                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1">Loaded Layers</div>
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-1">Active Layers</div>
                 <div id="activeLayersList" class="space-y-1.5"></div>
             </div>
 
@@ -278,16 +293,14 @@
 
     <script>
         (function() {
-            // Default URLs source (raw GitHub URL)
             const DEFAULT_URLS_TXT = 'https://raw.githubusercontent.com/muralipaladan/ward_drawing/main/urls.txt';
-
-            // Layer color palette for multi-layer distinction
             const LAYER_COLORS = ['#1a73e8', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777'];
             let colorIndex = 0;
 
             // Application State
-            let parsedUrls = []; // { rawUrl, displayName, originalUrl }
-            let loadedLayers = new Map(); // rawUrl -> { layer, displayName, color, visible }
+            let parsedUrls = []; // { originalUrl, rawUrl, displayName }
+            let loadedLayers = new Map(); // rawUrl -> { layer, displayName, color, visible, featureCount }
+            let debugLogCount = 0;
             let gpsWatchId = null;
             let gpsMarker = null;
             let gpsAccuracyCircle = null;
@@ -295,25 +308,21 @@
             let gpsLockedNotified = false;
             let isHybridMode = false;
 
-            // Initialize Leaflet Map centered around Naduvath / Malappuram, Kerala
+            // Initialize Leaflet Map centered on Naduvath / Malappuram [11.20, 76.22]
             const map = L.map('map', {
                 zoomControl: false,
                 attributionControl: false
             }).setView([11.20, 76.22], 12);
 
-            // Base Maps: Google Road (Default) & Google Hybrid (Secondary)
-            const googleRoadLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+            // Base Maps: Google Road (default) & Google Hybrid
+            const googleRoadLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
                 maxZoom: 22
             });
-            const googleHybridLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-                subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+            const googleHybridLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
                 maxZoom: 22
             });
-
             googleRoadLayer.addTo(map);
 
-            // Compact zoom control at bottom left
             L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
             // DOM References
@@ -349,6 +358,39 @@
             const pasteUrlsInput = document.getElementById('pasteUrlsInput');
             const applyPastedUrlsBtn = document.getElementById('applyPastedUrlsBtn');
             const localFileInput = document.getElementById('localFileInput');
+            const toggleDebugBtn = document.getElementById('toggleDebugBtn');
+            const debugPanel = document.getElementById('debugPanel');
+            const debugLogList = document.getElementById('debugLogList');
+            const debugCountBadge = document.getElementById('debugCountBadge');
+            const clearDebugBtn = document.getElementById('clearDebugBtn');
+
+            // Debug Logger (zero silent failures)
+            function logDebug(message, level = 'info') {
+                debugLogCount++;
+                debugCountBadge.textContent = debugLogCount;
+                const time = new Date().toLocaleTimeString([], { hour12: false });
+                const colors = {
+                    info: 'text-slate-300',
+                    ok: 'text-emerald-400',
+                    warn: 'text-amber-400',
+                    err: 'text-rose-400'
+                };
+                const entry = document.createElement('div');
+                entry.className = colors[level] || colors.info;
+                entry.textContent = `[${time}] ${message}`;
+                debugLogList.appendChild(entry);
+                debugLogList.scrollTop = debugLogList.scrollHeight;
+                console[level === 'err' ? 'error' : level === 'warn' ? 'warn' : 'log'](`[WardMap] ${message}`);
+            }
+
+            toggleDebugBtn.addEventListener('click', () => {
+                debugPanel.classList.toggle('hidden');
+            });
+            clearDebugBtn.addEventListener('click', () => {
+                debugLogList.innerHTML = '';
+                debugLogCount = 0;
+                debugCountBadge.textContent = '0';
+            });
 
             // Toast Notification
             function showToast(message, type = 'info') {
@@ -363,59 +405,133 @@
                 toast.textContent = message;
                 container.appendChild(toast);
 
-                requestAnimationFrame(() => {
-                    toast.classList.remove('opacity-0', 'translate-y-2');
-                });
-
+                requestAnimationFrame(() => toast.classList.remove('opacity-0', 'translate-y-2'));
                 setTimeout(() => {
                     toast.classList.add('opacity-0', '-translate-y-2');
                     setTimeout(() => toast.remove(), 300);
-                }, 3200);
+                }, 3500);
             }
 
-            // Loading Overlay
             function setLoading(isLoading, text = 'Loading...') {
                 loadingText.textContent = text;
                 loadingOverlay.classList.toggle('hidden', !isLoading);
             }
 
-            // Convert GitHub blob URL to raw.githubusercontent.com URL
-            function toRawGitHubUrl(url) {
+            // Convert GitHub blob/raw URL to both raw.githubusercontent.com and jsDelivr CDN URLs
+            function normalizeGitHubUrls(url) {
                 const trimmed = url.trim();
                 const ghBlobRegex = /^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i;
-                const match = trimmed.match(ghBlobRegex);
+                const ghRawRegex = /^https?:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/i;
+
+                let match = trimmed.match(ghBlobRegex);
                 if (match) {
                     const [, user, repo, branch, path] = match;
-                    return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`;
+                    return {
+                        rawUrl: `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`,
+                        cdnUrl: `https://cdn.jsdelivr.net/gh/${user}/${repo}@${branch}/${path}`
+                    };
                 }
-                return trimmed;
+                match = trimmed.match(ghRawRegex);
+                if (match) {
+                    const [, user, repo, branch, path] = match;
+                    return {
+                        rawUrl: trimmed,
+                        cdnUrl: `https://cdn.jsdelivr.net/gh/${user}/${repo}@${branch}/${path}`
+                    };
+                }
+                return { rawUrl: trimmed, cdnUrl: null };
             }
 
-            // Robust CORS-Bypass Fetcher: Direct -> corsproxy.io -> api.allorigins.win
-            async function fetchWithCorsFallback(url) {
-                const rawUrl = toRawGitHubUrl(url);
+            // Ultra-Reliable Multi-Stage Fetcher:
+            // 1) Direct fetch  2) jsDelivr CDN (GitHub)  3) api.allorigins.win  4) corsproxy.io
+            async function fetchMultiStage(url) {
+                const { rawUrl, cdnUrl } = normalizeGitHubUrls(url);
                 const strategies = [
-                    { name: 'direct', target: rawUrl },
-                    { name: 'corsproxy.io', target: `https://corsproxy.io/?${encodeURIComponent(rawUrl)}` },
-                    { name: 'allorigins.win', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}` }
+                    { name: 'Direct', target: rawUrl }
                 ];
+                if (cdnUrl) {
+                    strategies.push({ name: 'jsDelivr CDN', target: cdnUrl });
+                }
+                strategies.push(
+                    { name: 'allorigins.win', target: `https://api.allorigins.win/raw?url=${encodeURIComponent(rawUrl)}` },
+                    { name: 'corsproxy.io', target: `https://corsproxy.io/?${encodeURIComponent(rawUrl)}` }
+                );
 
                 let lastError = null;
-                for (const strategy of strategies) {
+                for (const s of strategies) {
                     try {
-                        const res = await fetch(strategy.target, { cache: 'no-cache' });
-                        if (!res.ok) throw new Error(`HTTP ${res.status} via ${strategy.name}`);
+                        logDebug(`Trying ${s.name}: ${s.target}`, 'info');
+                        const res = await fetch(s.target, { cache: 'no-cache' });
+                        if (!res.ok) {
+                            throw new Error(`HTTP ${res.status} ${res.statusText}`);
+                        }
                         const text = await res.text();
-                        return { text, proxyUsed: strategy.name !== 'direct' ? strategy.name : null };
+                        if (!text || !text.trim()) {
+                            throw new Error('Empty response body');
+                        }
+                        logDebug(`Success via ${s.name} (${text.length} bytes)`, 'ok');
+                        return { text, source: s.name };
                     } catch (err) {
-                        console.warn(`Fetch failed (${strategy.name}):`, err);
+                        logDebug(`Failed via ${s.name}: ${err.message}`, 'warn');
                         lastError = err;
                     }
                 }
-                throw lastError || new Error('All fetch strategies failed (CORS/network error)');
+                throw lastError || new Error('All fetch strategies failed');
             }
 
-            // Extract clean display name from URL
+            // Smart GeoJSON / JSON Normalizer
+            function normalizeToGeoJson(data) {
+                if (!data) return null;
+
+                // 1. Standard FeatureCollection
+                if (data.type === 'FeatureCollection' && Array.isArray(data.features)) {
+                    return data;
+                }
+                // 2. Single Feature
+                if (data.type === 'Feature' && data.geometry) {
+                    return { type: 'FeatureCollection', features: [data] };
+                }
+                // 3. Raw Geometry
+                const geomTypes = ['Polygon', 'MultiPolygon', 'Point', 'MultiPoint', 'LineString', 'MultiLineString', 'GeometryCollection'];
+                if (geomTypes.includes(data.type) && (data.coordinates || data.geometries)) {
+                    return {
+                        type: 'FeatureCollection',
+                        features: [{ type: 'Feature', properties: {}, geometry: data }]
+                    };
+                }
+                // 4. Array of Features or coordinate objects/pairs
+                if (Array.isArray(data) && data.length > 0) {
+                    const first = data[0];
+                    if (first && first.type === 'Feature') {
+                        return { type: 'FeatureCollection', features: data };
+                    }
+                    // Array of {lat, lng} or {latitude, longitude}
+                    if (first && typeof first === 'object' && ('lat' in first || 'latitude' in first)) {
+                        const features = data.map((pt, i) => {
+                            const lat = Number(pt.lat ?? pt.latitude);
+                            const lng = Number(pt.lng ?? pt.lon ?? pt.longitude);
+                            if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+                            return {
+                                type: 'Feature',
+                                properties: { index: i + 1, ...pt },
+                                geometry: { type: 'Point', coordinates: [lng, lat] }
+                            };
+                        }).filter(Boolean);
+                        if (features.length > 0) return { type: 'FeatureCollection', features };
+                    }
+                    // Array of [lat, lng] pairs
+                    if (Array.isArray(first) && first.length >= 2 && typeof first[0] === 'number' && typeof first[1] === 'number') {
+                        const features = data.map((pair, i) => ({
+                            type: 'Feature',
+                            properties: { index: i + 1 },
+                            geometry: { type: 'Point', coordinates: [pair[1], pair[0]] }
+                        }));
+                        return { type: 'FeatureCollection', features };
+                    }
+                }
+                return null;
+            }
+
             function extractDisplayName(url) {
                 try {
                     const cleanUrl = url.split('?')[0].split('#')[0];
@@ -436,7 +552,6 @@
                 drawerBackdrop.classList.add('hidden');
                 drawerPanel.classList.add('translate-y-full');
             }
-
             openDrawerBtn.addEventListener('click', openDrawer);
             closeDrawerBtn.addEventListener('click', closeDrawer);
             drawerBackdrop.addEventListener('click', closeDrawer);
@@ -457,7 +572,7 @@
                 }
             });
 
-            // Parse URLs text
+            // Flexible urls.txt parser: handles plain URL, "Name | URL", or "Name: URL"
             function parseUrlsText(text) {
                 const lines = text.split(/\r?\n/);
                 const results = [];
@@ -466,46 +581,65 @@
                 for (const line of lines) {
                     const trimmed = line.trim();
                     if (!trimmed || trimmed.startsWith('#')) continue;
-                    const rawUrl = toRawGitHubUrl(trimmed);
+
+                    let customName = null;
+                    let candidateUrl = trimmed;
+
+                    if (trimmed.includes('|')) {
+                        const parts = trimmed.split('|');
+                        customName = parts[0].trim();
+                        candidateUrl = parts.slice(1).join('|').trim();
+                    } else {
+                        const colonMatch = trimmed.match(/^([^:]+?):\s*(https?:\/\/.+)$/i);
+                        if (colonMatch) {
+                            customName = colonMatch[1].trim();
+                            candidateUrl = colonMatch[2].trim();
+                        }
+                    }
+
+                    if (!/^https?:\/\//i.test(candidateUrl)) continue;
+
+                    const { rawUrl } = normalizeGitHubUrls(candidateUrl);
                     if (!seen.has(rawUrl)) {
                         seen.add(rawUrl);
                         results.push({
-                            originalUrl: trimmed,
-                            rawUrl: rawUrl,
-                            displayName: extractDisplayName(rawUrl)
+                            originalUrl: candidateUrl,
+                            rawUrl,
+                            displayName: customName || extractDisplayName(rawUrl)
                         });
                     }
                 }
                 return results;
             }
-            // Fetch urls.txt from GitHub using CORS fallback
+
+            // Fetch urls.txt on load
             async function fetchUrlsList(sourceUrl = DEFAULT_URLS_TXT) {
                 setLoading(true, 'Fetching ward list...');
                 try {
-                    const { text, proxyUsed } = await fetchWithCorsFallback(sourceUrl);
+                    const { text, source } = await fetchMultiStage(sourceUrl);
                     parsedUrls = parseUrlsText(text);
-                    const proxyNote = proxyUsed ? ` (via ${proxyUsed})` : '';
-                    urlCountStatus.textContent = `${parsedUrls.length} files found${proxyNote}`;
+                    urlCountStatus.textContent = `${parsedUrls.length} files found (via ${source})`;
                     renderFileList(searchInput.value);
                     if (parsedUrls.length === 0) {
-                        showToast('urls.txt is empty or has no valid URLs', 'info');
-                    } else if (proxyUsed) {
-                        showToast(`Loaded ${parsedUrls.length} files via proxy (${proxyUsed})`, 'success');
+                        logDebug('urls.txt loaded but 0 valid URLs parsed', 'warn');
+                        showToast('urls.txt has no valid URLs', 'info');
                     } else {
+                        logDebug(`Parsed ${parsedUrls.length} ward URLs from urls.txt`, 'ok');
                         showToast(`Loaded ${parsedUrls.length} ward files`, 'success');
                     }
                 } catch (err) {
-                    console.error('Failed to fetch urls.txt:', err);
+                    logDebug(`urls.txt failed completely: ${err.message}`, 'err');
                     urlCountStatus.textContent = 'Failed to fetch (Use Upload/Paste)';
                     fallbackBox.classList.remove('hidden');
-                    showToast('CORS/Network error. Use Upload/Paste fallback.', 'error');
+                    debugPanel.classList.remove('hidden');
+                    showToast('Failed to fetch urls.txt. Check Debug Log or use Upload/Paste.', 'error');
                     renderFileList('');
                 } finally {
                     setLoading(false);
                 }
             }
 
-            // Render Active Loaded Layers with Visibility Toggle & Remove
+            // Render Active Layers Section
             function renderActiveLayers() {
                 const count = loadedLayers.size;
                 activeLayersSection.classList.toggle('hidden', count === 0);
@@ -517,7 +651,10 @@
                     row.innerHTML = `
                         <button class="flex items-center gap-2.5 min-w-0 flex-1 text-left zoom-entry">
                             <span class="w-3 h-3 rounded-full shrink-0" style="background-color: ${entry.color}"></span>
-                            <span class="text-xs font-semibold text-slate-800 truncate ${entry.visible ? '' : 'line-through opacity-50'}">${escapeHtml(entry.displayName)}</span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-semibold text-slate-800 truncate ${entry.visible ? '' : 'line-through opacity-50'}">${escapeHtml(entry.displayName)}</div>
+                                <div class="text-[10px] text-slate-400">${entry.featureCount} feature${entry.featureCount === 1 ? '' : 's'}</div>
+                            </div>
                         </button>
                         <div class="flex items-center gap-1 shrink-0">
                             <button class="toggle-vis p-1.5 rounded-lg text-slate-600 hover:bg-slate-200 active:scale-95" title="${entry.visible ? 'Hide' : 'Show'}">
@@ -538,7 +675,8 @@
                             entry.visible = true;
                         }
                         try {
-                            map.fitBounds(entry.layer.getBounds(), { padding: [45, 45] });
+                            const b = entry.layer.getBounds();
+                            if (b.isValid()) map.fitBounds(b, { padding: [45, 45] });
                         } catch (e) {}
                         closeDrawer();
                     });
@@ -566,7 +704,7 @@
                 });
             }
 
-            // Render filtered list of files in drawer
+            // Render filtered list of files
             function renderFileList(query = '') {
                 const q = query.trim().toLowerCase();
                 const filtered = parsedUrls.filter(item =>
@@ -583,7 +721,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
                             <div class="text-sm font-medium text-slate-500">No matching files found</div>
-                            <div class="text-xs mt-1">Try another search term or upload a local GeoJSON file.</div>
+                            <div class="text-xs mt-1">Try another search or use Upload / Paste.</div>
                         </div>
                     `;
                     return;
@@ -606,7 +744,7 @@
                             </div>
                             <div class="min-w-0">
                                 <div class="text-sm font-semibold truncate">${escapeHtml(item.displayName)}</div>
-                                <div class="text-[11px] text-slate-400 truncate">${isLoaded ? 'Loaded on map — tap to zoom' : 'Tap to load boundary'}</div>
+                                <div class="text-[11px] text-slate-400 truncate">${isLoaded ? 'Loaded — tap to zoom' : 'Tap to load boundary'}</div>
                             </div>
                         </div>
                         <span class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg ${isLoaded ? 'bg-blue-200/70 text-blue-800' : 'bg-slate-100 text-slate-600'}">
@@ -618,14 +756,12 @@
                 });
             }
 
-            // Simple HTML escaper
             function escapeHtml(str) {
                 return String(str).replace(/[&<>"']/g, s => ({
                     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
                 }[s]));
             }
 
-            // Search Filtering
             searchInput.addEventListener('input', () => {
                 clearSearchBtn.classList.toggle('hidden', !searchInput.value);
                 renderFileList(searchInput.value);
@@ -636,7 +772,6 @@
                 renderFileList('');
                 searchInput.focus();
             });
-
             reloadUrlsBtn.addEventListener('click', () => fetchUrlsList(DEFAULT_URLS_TXT));
 
             // Fallback controls
@@ -647,25 +782,25 @@
             applyPastedUrlsBtn.addEventListener('click', () => {
                 const text = pasteUrlsInput.value.trim();
                 if (!text) {
-                    showToast('Please paste a URL, list of URLs, or raw GeoJSON', 'error');
+                    showToast('Please paste URLs, urls.txt link, or raw GeoJSON', 'error');
                     return;
                 }
-                // Check if user pasted raw JSON / GeoJSON directly
                 if (text.startsWith('{') || text.startsWith('[')) {
                     try {
-                        const json = JSON.parse(text);
+                        const rawJson = JSON.parse(text);
                         const name = `Pasted Layer ${loadedLayers.size + 1}`;
-                        addGeoJsonLayerToMap(json, name, `pasted://${Date.now()}`);
-                        pasteUrlsInput.value = '';
-                        closeDrawer();
-                        showToast(`Loaded ${name}`, 'success');
+                        const ok = addGeoJsonLayerToMap(rawJson, name, `pasted://${Date.now()}`);
+                        if (ok) {
+                            pasteUrlsInput.value = '';
+                            closeDrawer();
+                        }
                         return;
                     } catch (err) {
-                        showToast('Invalid raw JSON / GeoJSON text', 'error');
+                        logDebug(`Invalid pasted JSON: ${err.message}`, 'err');
+                        showToast('Invalid JSON / GeoJSON text', 'error');
                         return;
                     }
                 }
-                // If user pasted a single urls.txt link, fetch it
                 if (/\.txt(\?|#|$)/i.test(text) && !text.includes('\n')) {
                     fetchUrlsList(text);
                     pasteUrlsInput.value = '';
@@ -673,7 +808,7 @@
                 }
                 const added = parseUrlsText(text);
                 if (added.length === 0) {
-                    showToast('No valid URLs found in text box', 'error');
+                    showToast('No valid URLs found in pasted text', 'error');
                     return;
                 }
                 parsedUrls = [...added, ...parsedUrls];
@@ -692,21 +827,25 @@
                     if (file.name.toLowerCase().endsWith('.txt')) {
                         const added = parseUrlsText(content);
                         parsedUrls = added;
-                        urlCountStatus.textContent = `${parsedUrls.length} files loaded from ${file.name}`;
+                        urlCountStatus.textContent = `${parsedUrls.length} files from ${file.name}`;
                         renderFileList('');
                         showToast(`Loaded ${added.length} URLs from file`, 'success');
                     } else {
                         try {
-                            const json = JSON.parse(content);
-                            addGeoJsonLayerToMap(json, file.name, `local://${file.name}`);
-                            closeDrawer();
-                            showToast(`Loaded ${file.name}`, 'success');
+                            const rawJson = JSON.parse(content);
+                            const ok = addGeoJsonLayerToMap(rawJson, file.name, `local://${file.name}`);
+                            if (ok) closeDrawer();
                         } catch (err) {
+                            logDebug(`Invalid local JSON (${file.name}): ${err.message}`, 'err');
                             showToast('Invalid JSON / GeoJSON file', 'error');
                         }
                     }
                 };
-            // Fetch and Load GeoJSON/JSON from URL using CORS fallback
+                reader.readAsText(file);
+                e.target.value = '';
+            });
+
+            // Fetch & Load GeoJSON/JSON from URL
             async function loadGeoJsonFromUrl(item) {
                 if (loadedLayers.has(item.rawUrl)) {
                     const entry = loadedLayers.get(item.rawUrl);
@@ -716,7 +855,8 @@
                         renderActiveLayers();
                     }
                     try {
-                        map.fitBounds(entry.layer.getBounds(), { padding: [45, 45] });
+                        const b = entry.layer.getBounds();
+                        if (b.isValid()) map.fitBounds(b, { padding: [45, 45] });
                     } catch (e) {}
                     closeDrawer();
                     return;
@@ -724,19 +864,19 @@
 
                 setLoading(true, `Loading ${item.displayName}...`);
                 try {
-                    const { text, proxyUsed } = await fetchWithCorsFallback(item.rawUrl);
-                    const data = JSON.parse(text);
-                    addGeoJsonLayerToMap(data, item.displayName, item.rawUrl);
-                    closeDrawer();
-                    if (proxyUsed) {
-                        showToast(`Loaded ${item.displayName} (via proxy)`, 'success');
-                    } else {
-                        showToast(`Loaded successfully: ${item.displayName}`, 'success');
+                    const { text, source } = await fetchMultiStage(item.rawUrl);
+                    let rawJson;
+                    try {
+                        rawJson = JSON.parse(text);
+                    } catch (parseErr) {
+                        throw new Error(`Invalid JSON syntax: ${parseErr.message}`);
                     }
+                    const ok = addGeoJsonLayerToMap(rawJson, item.displayName, item.rawUrl, source);
+                    if (ok) closeDrawer();
                 } catch (err) {
-                    console.error('Error loading GeoJSON:', err);
-                    fallbackBox.classList.remove('hidden');
-                    showToast(`CORS/Load error: ${item.displayName}`, 'error');
+                    logDebug(`Load error (${item.displayName}): ${err.message}`, 'err');
+                    debugPanel.classList.remove('hidden');
+                    showToast(`Failed: ${item.displayName} (${err.message})`, 'error');
                 } finally {
                     setLoading(false);
                 }
@@ -764,8 +904,15 @@
                 return html;
             }
 
-            // Add GeoJSON Layer to Map
-            function addGeoJsonLayerToMap(geojsonData, displayName, keyUrl) {
+            // Add Normalized GeoJSON Layer to Map
+            function addGeoJsonLayerToMap(rawJson, displayName, keyUrl, sourceLabel = 'Local') {
+                const normalized = normalizeToGeoJson(rawJson);
+                if (!normalized || !normalized.features || normalized.features.length === 0) {
+                    logDebug(`"${displayName}" is not valid GeoJSON or has 0 features`, 'err');
+                    showToast(`"${displayName}" has no valid GeoJSON features`, 'error');
+                    return false;
+                }
+
                 if (!multiLayerToggle.checked) {
                     clearAllLayers(true);
                 }
@@ -773,7 +920,7 @@
                 const color = LAYER_COLORS[colorIndex % LAYER_COLORS.length];
                 colorIndex++;
 
-                const layer = L.geoJSON(geojsonData, {
+                const layer = L.geoJSON(normalized, {
                     style: {
                         color: color,
                         weight: 2.5,
@@ -796,11 +943,13 @@
                     }
                 }).addTo(map);
 
+                const featureCount = normalized.features.length;
                 loadedLayers.set(keyUrl, {
                     layer,
                     displayName,
                     color,
-                    visible: true
+                    visible: true,
+                    featureCount
                 });
 
                 try {
@@ -810,9 +959,13 @@
                     }
                 } catch (e) {}
 
+                logDebug(`Loaded "${displayName}": ${featureCount} feature(s) via ${sourceLabel}`, 'ok');
+                showToast(`Loaded ${displayName} (${featureCount} features)`, 'success');
+
                 updateLayerUI(displayName);
                 renderActiveLayers();
                 renderFileList(searchInput.value);
+                return true;
             }
 
             function clearAllLayers(silent = false) {
@@ -876,7 +1029,7 @@
                 }
             }
 
-            // Live GPS Tracking (Classic Google-Maps-style Blue Dot)
+            // Live GPS Tracking (Google-Maps-style Blue Dot)
             function startGpsTracking() {
                 if (!('geolocation' in navigator)) {
                     showToast('GPS is not supported on this device/browser', 'error');
@@ -884,7 +1037,6 @@
                 }
 
                 if (gpsWatchId !== null) {
-                    // Already tracking: re-center & lock
                     followGps = true;
                     updateFollowBtnUI();
                     if (gpsMarker) {
@@ -910,7 +1062,7 @@
                         const latlng = [latitude, longitude];
 
                         gpsCoordsText.textContent = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-                        gpsAccText.textContent = `Accuracy: ±${Math.round(accuracy)} meters`;
+                        gpsAccText.textContent = `Accuracy: ±${Math.round(accuracy)} m`;
 
                         if (!gpsMarker) {
                             const pulseIcon = L.divIcon({
