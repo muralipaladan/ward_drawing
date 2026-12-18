@@ -185,6 +185,13 @@
     <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-[1300] flex flex-col items-center gap-2 pointer-events-none w-[90%] max-w-sm"></div>
 
     <script>
+        if (!jsonText) {
+    window.open(entry.rawUrl, '_blank', 'noopener,noreferrer');
+    el('downloadGuideText').textContent = `Opened "${entry.name}" in new tab -> Save as .json, then tap "Upload JSON / GeoJSON Layer".`;
+    el('downloadGuideBanner').classList.remove('hidden');
+    toast('Opened in new tab (CORS bypass)', 'info');
+    return;
+}
         (function loadLeaflet() {
             function start() {
                 if (typeof window.L !== 'undefined') runApp();
